@@ -5,8 +5,8 @@ Windows 本地收藏工具。粘贴链接、帖子或一段文字，拾页会保
 **[下载 Windows x64 便携版](https://github.com/zerobeyondlogic/Shiye/releases/latest)**　·　[配置分析服务](#配置分析服务)　·　[查看用量](#查看用量)　·　[备份与升级](#备份与升级)　·　[从源码构建](#从源码构建)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.png">
-  <img src="docs/images/library.png" alt="拾页收藏库，展示网页、代码仓库、文字摘录、社交帖子和论文卡片">
+  <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/zerobeyondlogic/Shiye@v1.1.0/docs/images/dark.png">
+  <img src="https://cdn.jsdelivr.net/gh/zerobeyondlogic/Shiye@v1.1.0/docs/images/library.png" alt="拾页收藏库，展示网页、代码仓库、文字摘录、社交帖子和论文卡片">
 </picture>
 
 *截图使用示例数据。[日间](docs/images/library.png) · [夜间](docs/images/dark.png)*
@@ -43,7 +43,7 @@ Windows 本地收藏工具。粘贴链接、帖子或一段文字，拾页会保
 
 首次运行检测不到 Codex 时默认「仅保存」。换用 API 后，点 **测试连接**，成功后再点 **保存设置**。测试只发送简短请求，也可能计费。已保存的 API 密钥可以留空沿用。更换接口地址时需重新填写。清除当前 API 配置会切回「仅保存」。
 
-<img src="docs/images/provider.png" width="600" alt="DeepSeek 设置，模型、密钥、可选配图和测试连接按钮">
+<img src="https://cdn.jsdelivr.net/gh/zerobeyondlogic/Shiye@v1.1.0/docs/images/provider.png" width="600" alt="DeepSeek 设置，模型、密钥、可选配图和测试连接按钮">
 
 API 需要能按要求返回 JSON。发送配图默认关闭，开启后最多附四张已下载并核对的帖子配图。请选择支持图片输入的模型。DeepSeek 的可用模型和价格见[官方文档](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/)。
 
@@ -53,7 +53,7 @@ API 需要能按要求返回 JSON。发送配图默认关闭，开启后最多�
 
 打开 **… → 用量统计**，或从设置页、首页底部进入。可查看今天、近 30 天和累计数据，按服务、模型和用途拆分。单篇报告末尾显示这条收藏历次调用的累计消耗。
 
-<img src="docs/images/usage.png" width="440" alt="用量统计示例，含输入、输出、缓存以及服务和用途分组">
+<img src="https://cdn.jsdelivr.net/gh/zerobeyondlogic/Shiye@v1.1.0/docs/images/usage.png" width="440" alt="用量统计示例，含输入、输出、缓存以及服务和用途分组">
 
 - 只统计从 v1.1.0 起由本收藏库发起的调用。其他应用和升级前的记录不计入。按本机日历日划分，近 30 天包含今天。
 - 生成报告、筛选仓库、比较关联、Codex 检索讨论和测试连接分别计数。重试也会产生调用。移入回收站不会扣除已发生的用量。
