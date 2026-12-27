@@ -39,12 +39,12 @@ internal sealed class AnalysisEngine(StorePaths paths, IJsonModel model) : IAnal
         var data = new
         {
             url = Social.ForModel(item.Url),
-            pageTitle = Social.ForModel(item.SourceTitle), kind = item.Kind, author = item.Author, description = Social.ForModel(item.Description),
-            originalSubmission = Social.ForModel(Intake.Excerpt(item.Original, 48000)),
-            referencedUrls = item.Related.Select(Social.ForModel),
+            pageTitle = Social.ForModel(item.SourceTitle), kind = item.Kind, author = item.Author, description = Social.ForModel(Links.SeparateLabels(item.Description??"")),
+            originalSubmission = Social.ForModel(Links.SeparateLabels(Intake.Excerpt(item.Original, 48000))),
+            referencedUrls = item.LinkedUrls().Select(Social.ForModel),
             captureIssues = item.Issues,
-            text = Social.ForModel(Intake.Excerpt(item.Body, code.Length > 0 ? 16000 : 32000)),
-            userSuppliedSource = Social.ForModel(Intake.Excerpt(item.Supplement, 24000)),
+            text = Social.ForModel(Links.SeparateLabels(Intake.Excerpt(item.Body, code.Length > 0 ? 16000 : 32000))),
+            userSuppliedSource = Social.ForModel(Links.SeparateLabels(Intake.Excerpt(item.Supplement, 24000))),
             possibleRepositories = item.Candidates,
             discussion = item.Discussion?.Posts.Where(p=>p.Relation!="评论" || p.Repositories.Length>0).Select(p=>new{
                 p.Relation,p.Author,p.Url,excerpt=Social.ForModel(p.Text.Clip(1500)),p.Repositories,p.Verified
@@ -85,6 +85,7 @@ internal sealed class AnalysisEngine(StorePaths paths, IJsonModel model) : IAnal
             对每个已提供源码节选的项目至少引用一个真实实现路径或实验记录并解释其作用。明确哪一项是当前代码、作者报告、外部评论或推断。
             重点区分容易混淆的型号、演示范围和目标能力，只说明影响判断的条件和数字口径。多个项目可以写到 1500 字。
             讨论区只作线索。不要把路人的推广、另一个项目、分支或库的依赖混入正题。原帖未核实的说法不要写成事实。
+            UP 主置顶评论是视频作者发布的补充材料，注明仓库链接的出处。只读到简介、评论和仓库时，不要声称观看了视频。
             文章或论文要区分作者主张、证据与自己的判断，视频若仅有简介须明确没有观看。材料足够时写 450 至 900 字，
             对社交帖、聊天记录与纯文字，保留有价值的人名、项目、型号、日期、数字、观点及出处关系，提炼可检索的重点和待验证项。
             只看到分享文案时要说明，不能声称看到了原帖、配图、评论或外部链接内容。若仅有几句话，用一两段短评即可，无需硬凑章节。
@@ -290,7 +291,14 @@ internal sealed class AnalysisEngine(StorePaths paths, IJsonModel model) : IAnal
             b.AppendLine("- 未取得公开帖文，报告只依据实际提供的材料。");
         if(item.Discussion is {} discussion)
         {
-            if(discussion.Index!=null)
+            if(discussion.Platform==Bilibili.Platform)
+            {
+                if(discussion.Posts.Length>0)
+                    foreach(var pin in discussion.Posts)
+                        b.AppendLine($"- [{pin.Relation} @{Text.Md(pin.Author)}](<{pin.Url}>)"+(discussion.Cached?"（本地留存）":"")+"。");
+                else b.AppendLine(discussion.Unavailable?"- 暂未取得 B 站公开置顶评论。":"- 未发现可核对的 UP 主置顶评论。");
+            }
+            else if(discussion.Index!=null)
                 b.AppendLine($"- [公开讨论索引](<{discussion.Index}>)" + (discussion.Cached?"（本地留存）":"") +
                     "。仅覆盖可见的回复和引用，未查看全部评论。");
             else if (discussion.Searched)
@@ -298,7 +306,7 @@ internal sealed class AnalysisEngine(StorePaths paths, IJsonModel model) : IAnal
             else if (discussion.Posts.Length==0)
                 b.AppendLine("- 未读取讨论串，分析范围限于已取得的材料。");
         }
-        foreach (var link in item.Related) b.AppendLine($"- 原文提及 [{new Uri(link).Host}](<{link}>)。");
+        foreach (var link in item.LinkedUrls()) b.AppendLine($"- 原文提及 [{new Uri(link).Host}](<{link}>)。");
         foreach (var repo in item.Repos)
         {
             b.Append($"- [{repo.Name}](<{repo.Url}>)");

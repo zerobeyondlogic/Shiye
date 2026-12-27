@@ -8,7 +8,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <AssemblyName>拾页</AssemblyName>
     <RootNamespace>Shiye</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Product>拾页</Product>
     <Description>拾页 · 个人收藏库</Description>
     <ApplicationIcon Condition="Exists('../../assets/shiye.ico')">../../assets/shiye.ico</ApplicationIcon>

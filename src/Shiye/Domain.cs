@@ -114,7 +114,7 @@ internal sealed record PostRef(string Url, string Relation, string Author, strin
     string? MediaLink = null);
 internal sealed record PostPhoto(string File, string Url, string PostUrl, string Relation, string? Caption = null, string? Digest = null);
 internal sealed record PublicDiscussion(string? Index, bool Expanded, int VisibleReplies, PostRef[] Posts, bool Cached = false,
-    bool Searched = false, string? TextSource = null);
+    bool Searched = false, string? TextSource = null, string? Platform = null, bool Unavailable = false);
 internal sealed record SourceNote(string Url, string Commit, string Excerpt);
 
 internal sealed class Entry
@@ -143,6 +143,8 @@ internal sealed class Entry
     public string Body { get; set; } = "";
     public string Original { get; set; } = "";
     public string[] Related { get; set; } = [];
+    public string[] SourceLinks { get; set; } = [];
+    public string[] LinkedUrls() => Related.Concat(SourceLinks).Where(url=>url!=Url).Distinct().ToArray();
     public string? ContentSource { get; set; }
     public PublicDiscussion? Discussion { get; set; }
     public string Report { get; set; } = "";
@@ -161,6 +163,8 @@ internal sealed class Entry
     public Reference[]? References { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public UsageSummary? Usage { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public CollectionLabel[]? Collections { get; set; }
     public int Attempts { get; set; }
     public string? Author { get; set; }
     public string? Description { get; set; }
@@ -171,18 +175,19 @@ internal sealed class Entry
 
     public string ExpectedFolder => $"{Created:yyyy-MM-dd} {Text.FileLabel(Title)} [{Id[..8]}]";
     public string Searchable() => Text.Fold(string.Join('\n', new[] { Title, Host, Url, Summary, Finding,
-        string.Join(' ', Tags), Note, Author, string.Join('\n', Repos.Select(r => r.Url)), Report, SourceTitle, Body, Original, Supplement,
+        string.Join(' ', Tags), Note, Author, string.Join('\n', Repos.Select(r => r.Url)), Report, SourceTitle, Body, Original, Supplement, string.Join('\n',LinkedUrls()),
         string.Join('\n',(Discussion?.Posts ?? []).Select(p => $"{p.Author} {p.Url} {p.Text}")) }));
     public object Card() => new { Id, Url, Host, Title, Kind, Summary, Finding, Tags, Note, Starred, Created, Updated,
         Trashed, Status, Issues, Folder, Repos, Cover, PdfFile, Analyzed, AnalysisBy, Author, ProjectUrls, AnalysisTags, HasReport = Report.Length > 0 };
 }
 
 internal sealed record AddRequest(string[]? Urls = null, string? Note = null, string[]? Tags = null,
-    string? Supplement = null, string? Repository = null, bool Starred = false, string? Content = null, string? Mode = null);
+    string? Supplement = null, string? Repository = null, bool Starred = false, string? Content = null, string? Mode = null,
+    string[]? CollectionIds = null);
 internal sealed record EditRequest(string? Title = null, string[]? Tags = null, string? Note = null, bool? Starred = null);
 internal sealed record RetryRequest(string? Supplement = null, string? Repository = null);
 internal sealed record Added(string Id, string Url, bool Duplicate, bool Restored = false, bool Enriched = false);
 internal sealed record Preferences(bool AutoClone = true, bool Notifications = true, bool CaptureCovers = true,
     bool AutoAnalyze = true, string? Theme = null, bool ReadXThread = true, bool AutoLink = true,
-    string Provider = "codex", ApiProfile? DeepSeek = null, ApiProfile? Compatible = null);
-internal sealed record AppSettings(bool? AutoStart, bool? AutoClone, bool? Notifications, bool? CaptureCovers, bool? AutoAnalyze, string? Theme = null, bool? ReadXThread = null, bool? AutoLink = null);
+    string Provider = "codex", ApiProfile? DeepSeek = null, ApiProfile? Compatible = null, bool ReadBiliPins = true);
+internal sealed record AppSettings(bool? AutoStart, bool? AutoClone, bool? Notifications, bool? CaptureCovers, bool? AutoAnalyze, string? Theme = null, bool? ReadXThread = null, bool? AutoLink = null, bool? ReadBiliPins = null);

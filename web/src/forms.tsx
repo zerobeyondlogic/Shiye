@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { Check, CheckCircle2, ChevronDown, ClipboardPaste, FileUp, Info, LoaderCircle, Plus, Sparkles, Star, X } from 'lucide-react';
 import { api, explain, kinds, post, tagsFrom, type ActionFn, type Added, type CardData, type DetailData,
- type Kind, type Settings, type Toast } from './model';
+ type Collection, type Kind, type Settings, type Toast } from './model';
+import { CollectionField, type Refresh } from './collections';
 import { Dialog, IconButton } from './ui';
 
 type Preview = {count:number; types:Kind[]; links:number; hasText:boolean; titles:string[]};
 export type NewDraft = {content:string;file?:boolean;clip?:boolean};
-export type OnAdded = (out:Added[])=>void;
+export type OnAdded = (out:Added[],collectionIds?:string[])=>void;
 
 export function usePreview(content:string,mode='auto'){
   const [state,setState] = useState<{preview?:Preview;error?:string}>({});
@@ -92,10 +93,13 @@ export function Welcome({onAdd,onAdded,toast,auto,analyzer,configure}:{analyzer:
   </section>
 }
 
-export function AddDialog({draft,onClose,onAdded,toast,settings}:{draft:NewDraft;onClose:()=>void;onAdded:OnAdded;toast:Toast;settings?:Settings}) {
+export function AddDialog({draft,onClose,onAdded,toast,settings,folders,current,refresh}:{
+  draft:NewDraft;onClose:()=>void;onAdded:OnAdded;toast:Toast;settings?:Settings;folders:Collection[];current?:string;refresh:Refresh
+}) {
   const [content,setContent] = useState(draft.content);
   const [mode,setMode] = useState(draft.clip?'one':'auto');
   const [star,setStar] = useState(false);
+  const [collectionIds,selectCollections]=useState<string[]>(current?[current]:[]);
   const [tags,setTags] = useState('');
   const [note,setNote] = useState('');
   const [repo,setRepo] = useState('');
@@ -129,9 +133,9 @@ export function AddDialog({draft,onClose,onAdded,toast,settings}:{draft:NewDraft
     if(submitting || !content.trim() || error)return;
     loading(true);fail('');
     try{
-      const data = await post<{items:Added[]}>('/items',{content,mode,note,tags:tagsFrom(tags),starred:star,
+      const data = await post<{items:Added[]}>('/items',{content,mode,note,tags:tagsFrom(tags),starred:star,collectionIds,
         repository:many?undefined:repo,supplement:many?undefined:extra});
-      onAdded(data.items);
+      onAdded(data.items,collectionIds);
     }catch(e){fail(explain(e))}finally{loading(false)}
   };
   const auto = settings?.autoAnalyze!==false;
@@ -165,6 +169,7 @@ export function AddDialog({draft,onClose,onAdded,toast,settings}:{draft:NewDraft
         <div className="spacer"/><PreviewLine preview={preview} error={error}/>
       </div>
       <label className="field-label">标签 <small>选填</small><input className="field" value={tags} placeholder="多个标签用逗号分隔" onChange={e=>setTags(e.target.value)}/></label>
+      <CollectionField folders={folders} ids={collectionIds} change={selectCollections} refresh={refresh}/>
       <details className="more">
         <summary><ChevronDown size={16}/>笔记与补充资料</summary>
         <label className="field-label">私人笔记 <small>仅保存在本机</small><textarea className="field" rows={2} value={note} placeholder="输入笔记" onChange={e=>setNote(e.target.value)}/></label>

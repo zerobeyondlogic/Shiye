@@ -3,12 +3,13 @@ import { createRoot } from 'react-dom/client';
 import { ArchiveRestore, Bookmark, ClipboardCheck, Clock3, FolderDown, Inbox, LoaderCircle,
  Plus, Search, SearchX, Star, Trash2, WifiOff, X } from 'lucide-react';
 import { api,busy,codexNames,compare,explain,kinds,persist,post,splitTags,store,
- type ActionFn,type Added,type CardData,type CodexState,type Mode,type PageKey,type Settings,type Sort,type Theme,type Toast } from './model';
+ type ActionFn,type Added,type CardData,type CodexState,type Collection,type LibrarySnapshot,type Mode,type PageKey,type Settings,type Sort,type Theme,type Toast } from './model';
 import { Item, Timeline, type CardActions } from './cards';
 import { AddDialog,EditDialog,RetryDialog,Welcome,type NewDraft } from './forms';
 import { Detail } from './detail';
 import { SettingsDialog } from './settings';
 import { UsageDialog } from './usage';
+import { CollectionPicker, CollectionsView, changeMembership } from './collections';
 import { Masthead,Toolbar,Group,filterBy,pages,type Filter } from './nav';
 import { Empty, IconButton, ToastView, type Notice } from './ui';
 import './style.css';
@@ -19,6 +20,12 @@ function App(){
   const [revision,setVersion]=useState(0), [offline,setOffline]=useState(false);
   const latest = useRef(0);
   const [page,setPage]=useState<PageKey>('all');
+  const [collections,setCollections]=useState<Collection[]>([]);
+  const [collectionId,setCollectionId]=useState('');
+  const [projectKind,setProjectKind]=useState<PageKey>('all');
+  const [organize,setOrganize]=useState<{id:string;ids:string[]}>();
+  const current=page==='collections'?collections.find(c=>c.id===collectionId):undefined;
+  const overview=page==='collections'&&!current;
   const [tag,filterTag]=useState(''), [filter,setFilter]=useState<Filter>('any');
   const [sort,sortBy]=useState<Sort>(()=>store('sort','new'));
   const [mode,display]=useState<Mode>(()=>store('mode','grid'));
@@ -53,9 +60,10 @@ function App(){
   const sync=useCallback(async(force=false)=>{
     try {
       if(!force && latest.current && (await api<{revision:number}>('/ping')).revision===latest.current){setOffline(false);return}
-      const [lib,prefs]=await Promise.all([api<{revision:number;items:CardData[]}>('/library'),api<Settings>('/settings')]);
-      if(lib.revision>=latest.current || force){
+      const [lib,prefs]=await Promise.all([api<LibrarySnapshot>('/library'),api<Settings>('/settings')]);
+      if(lib.revision>=latest.current){
         latest.current=lib.revision;setItems(lib.items);setVersion(lib.revision);setSettings(prefs);
+        setCollections(lib.collections||[]);
         if(prefs.theme)changeTheme(prefs.theme);
       }
       setOffline(false);setLoaded(true);
@@ -72,6 +80,16 @@ function App(){
   useEffect(()=>{sync(true)},[sync]);
   useEffect(()=>{if(settings?.analysis.provider==='codex')checkCodex(false)},[checkCodex,settings?.analysis.provider]);
   const active = useMemo(()=>items.filter(i=>!i.trashed),[items]);
+  const membership=useMemo(()=>{
+    const map=new Map<string,string[]>();
+    for(const c of collections)for(const id of c.itemIds){
+      if(!map.has(id))map.set(id,[]);
+      map.get(id)!.push(c.id);
+    }
+    return map;
+  },[collections]);
+  const members=useMemo(()=>current?new Set(current.itemIds):null,[current]);
+  const scope=useMemo(()=>members?active.filter(i=>members.has(i.id)):active,[members,active]);
   const pending = active.filter(i=>busy(i.status)).length;
   useEffect(()=>{
     let refreshing=false;
@@ -95,22 +113,27 @@ function App(){
   useEffect(()=>{persist('mode',mode);persist('sort',sort)},[mode,sort]);
   const trimmed=query.trim();
   useEffect(()=>{
-    if(!trimmed){setSearching(false);setMatches({});return}
+    if(!trimmed||overview){setSearching(false);setMatches({});return}
     const ac=new AbortController();
     setSearching(true);
     const t=setTimeout(()=>api<Record<string,string>>('/search?q='+encodeURIComponent(trimmed),'GET',undefined,ac.signal)
       .then(out=>{setMatches(out);setSearching(false)})
       .catch(e=>{if(!ac.signal.aborted){toast(explain(e));setSearching(false)}}),150);
     return ()=>{ac.abort();clearTimeout(t)};
-  },[trimmed,revision,toast]);
+  },[trimmed,revision,toast,overview]);
   useEffect(()=>{
     setLimit(60);window.scrollTo(0,0);
-  },[page,tag,filter,trimmed,sort]);
-  const clearFilters=()=>{setQuery('');filterTag('');setFilter('any')};
-  const go=(key:PageKey)=>{setPage(key);clearFilters();visibleSearch(false);window.scrollTo(0,0)};
-  const chooseTag=(value:string)=>{go('all');filterTag(tag===value?'':value)};
-
-  const closeHash=()=>{if(location.hash)history.replaceState(null,'',location.pathname)};
+  },[page,collectionId,projectKind,tag,filter,trimmed,sort]);
+  const clearFilters=()=>{setQuery('');filterTag('');setFilter('any');setProjectKind('all')};
+  const locationFor=(key:PageKey,id?:string)=>key==='collections'?(id?'#collection/'+id:'#collections'):location.pathname;
+  const go=(key:PageKey,id?:string)=>{
+    setPage(key);setCollectionId(id||'');setView(undefined);
+    history.replaceState(null,'',locationFor(key,id));
+    clearFilters();visibleSearch(false);window.scrollTo(0,0);
+  };
+  const selectCollection=(id?:string)=>go('collections',id);
+  const chooseTag=(value:string)=>{if(!current)go('all');filterTag(tag===value?'':value)};
+  const closeHash=()=>{if(location.hash)history.replaceState(null,'',locationFor(page,current?.id))};
   const dismiss=()=>{closeHash();setView(undefined)};
   const closeAdd=()=>{closeHash();add(undefined)};
   const open=(id:string,tab?:string)=>{
@@ -122,6 +145,8 @@ function App(){
       const hash=location.hash.slice(1);
       if(hash.startsWith('item/')){
         add(undefined);setView({id:hash.slice(5)});
+      } else if(hash==='collections'||/^collection\/[a-f0-9]{12}$/.test(hash)){
+        add(undefined);selectCollection(hash.split('/')[1]);
       } else if(hash==='add' || hash.startsWith('add?')){
         const params=new URLSearchParams(hash.split('?')[1]||'');
         setView(undefined);openDraft({content:params.get('content')||params.get('url')||'',clip:params.get('source')==='clipper'});
@@ -192,6 +217,15 @@ function App(){
   };
   const actions:CardActions={
     open,edit:setEdit,retry:i=>{if(provider==='local'){setPrefs(true);toast('请先选择分析服务')}else setRetry(i)},chooseTag,trash,copy,folder,
+    organize:id=>setOrganize({id,ids:membership.get(id)||[]}),selectCollection,
+    canRemove:id=>!!members?.has(id),
+    removeFromCollection:async id=>{
+      if(!current||!members?.has(id))return;
+      if(await act(()=>changeMembership([id],[],[current.id]))){
+        dismiss();
+        toast('已从收藏夹移出','撤销',()=>act(()=>changeMembership([id],[current.id]),'已放回收藏夹'));
+      }
+    },
     unlink:async(id,other)=>{
       const url='/items/'+id+'/references/'+other+'?hidden=';
       if(await act(()=>post(url+'true')))toast('已取消双向关联','撤销',()=>act(()=>post(url+'false'),'已恢复关联'));
@@ -199,33 +233,41 @@ function App(){
     star:i=>act(()=>api('/items/'+i.id,'PATCH',{starred:!i.starred}),i.starred?'已取消星标':'已加星标'),
     stop:id=>act(()=>post('/items/'+id+'/stop'),'已停止处理，内容已保留'),
   };
-  const onAdded=async (out:Added[])=>{
-    closeAdd();dismiss();go('all');await sync(true);
+  const onAdded=async (out:Added[],ids:string[]=[])=>{
+    const target=current&&ids.includes(current.id)?current.id:ids.length===1?ids[0]:undefined;
+    closeAdd();dismiss();if(target)selectCollection(target);else go('all');
+    await sync(true);
     const added=out.filter(i=>!i.duplicate).length;
     if(out.length===1){
       const item=out[0];
-      if(item.duplicate && !item.enriched && !item.restored) {open(item.id);toast('已在收藏库中，已打开原记录');return}
+      if(item.duplicate && !item.enriched && !item.restored) {
+        if(ids.length)toast('已归入所选收藏夹，沿用原记录','查看',()=>open(item.id));
+        else {open(item.id);toast('已在收藏库中，已打开原记录')}
+        return;
+      }
       toast(item.enriched?'已补充原文，重新加入队列':item.restored?'已从回收站恢复':'已收藏，正在后台处理','查看',()=>open(item.id));
     }else toast(`新增 ${added} 条，已有 ${out.length-added} 条`,'查看队列',()=>go('tasks'));
   };
-  const tags=useMemo(()=>splitTags(active),[active]);
+  const tags=useMemo(()=>splitTags(scope),[scope]);
   const taskList = active.filter(i=>busy(i.status) || i.status==='failed' || i.status==='attention');
-  const counts:Record<string,number>={all:active.length,star:active.filter(i=>i.starred).length,tasks:taskList.length,trash:items.length-active.length};
-  for(const key of Object.keys(kinds))counts[key]=active.filter(i=>i.kind===key).length;
+  const counts:Record<string,number>={all:scope.length,star:active.filter(i=>i.starred).length,tasks:taskList.length,trash:items.length-active.length};
+  for(const key of Object.keys(kinds))counts[key]=scope.filter(i=>i.kind===key).length;
   const shown = useMemo(()=>items.filter(i=>{
     if(page==='trash' ? !i.trashed : i.trashed)return false;
+    if(members&&(!members.has(i.id)||(projectKind!=='all'&&projectKind!==i.kind)))return false;
     if(page==='star'&&!i.starred)return false;
     if(page in kinds && i.kind!==page)return false;
     if(page==='tasks'&&!(busy(i.status)||i.status==='failed'||i.status==='attention'))return false;
     return (!tag||i.tags.includes(tag)) && (!trimmed||Object.hasOwn(matches,i.id)) && filterBy(filter,i);
-  }).sort((a,b)=>compare(page==='timeline'||page==='tasks'?'new':sort,a,b)),[items,page,tag,trimmed,matches,filter,sort]);
+  }).sort((a,b)=>compare(page==='timeline'||page==='tasks'?'new':sort,a,b)),[items,page,tag,trimmed,matches,filter,sort,members,projectKind]);
   const currentItem=view?items.find(x=>x.id===view.id):undefined;
   const common={actions,query:trimmed,matches,tag};
-  const filtered=!!trimmed || filter!=='any' || !!tag;
+  const filtered=!!trimmed || filter!=='any' || !!tag || projectKind!=='all';
   const welcome = !active.length && !filtered && page==='all';
   function content(){
     if(!loaded)return offline?<Empty title="本地服务未启动" note="打开桌面上的拾页后，收藏库会重新连接。" icon={WifiOff}/>:
       <div className="splash"><LoaderCircle size={27} className="spin"/></div>;
+    if(overview||current?.itemIds.length===0)return null;
     if(welcome)return <Welcome onAdd={openDraft} onAdded={onAdded} auto={settings?.autoAnalyze!==false}
       analyzer={analyzerName} configure={()=>setPrefs(true)} toast={toast}/>;
     if(!shown.length){
@@ -250,19 +292,23 @@ function App(){
     </>;
   }
   const fixed=page==='timeline'||page==='tasks';
-  return <div className={'frame '+((!fixed&&mode==='grid'&&!welcome)?'shelf':'column')}>
+  return <div className={'frame '+((overview||(!fixed&&mode==='grid'&&!welcome))?'shelf':'column')}>
     <Masthead page={page} go={go} settings={()=>setPrefs(true)} showUsage={()=>usage(true)} add={()=>openDraft({content:''})} folder={()=>folder()} theme={paperTheme}
       queued={taskList.length} search={()=>showSearch&&document.activeElement===search.current?visibleSearch(false):focusSearch()}/>
     {offline && <div className="offline"><WifiOff size={16}/>与本地服务断开连接<button onClick={()=>sync(true)}>重连</button></div>}
     {(showSearch||query)&&<div className="search search-main">
       {searching?<LoaderCircle size={18} className="spin"/>:<Search size={18}/>}
-      <input aria-label="搜索收藏" ref={search} value={query} maxLength={200} placeholder="搜索标题、标签、正文或报告" onChange={e=>setQuery(e.target.value)}/>
+      <input aria-label={overview?'搜索收藏夹':'搜索收藏'} ref={search} value={query} maxLength={200}
+        placeholder={overview?'搜索收藏夹名称':current?'在当前收藏夹内搜索':'搜索标题、标签、正文或报告'} onChange={e=>setQuery(e.target.value)}/>
       {query&&<button className="inline" onClick={()=>{setQuery('');search.current?.focus()}}>清空搜索</button>}
       <IconButton icon={X} size={18} label="关闭搜索" onClick={()=>{setQuery('');visibleSearch(false)}}/>
     </div>}
     <main className="workspace">
-      {loaded&&!welcome&&<Toolbar title={trimmed&&page==='all'?'搜索结果':page==='all'&&sort!=='new'?'全部收藏':pages[page]} count={shown.length}
-        mode={mode} setMode={display} sort={sort} setSort={sortBy} page={page} go={go} tags={tags} chooseTag={chooseTag} counts={counts}
+      {loaded&&page==='collections'&&<CollectionsView folders={collections} items={active} current={current} query={trimmed} select={selectCollection}
+        add={()=>openDraft({content:''})} clear={clearFilters} refresh={()=>sync(true)} toast={toast}/>}
+      {loaded&&!welcome&&!overview&&current?.itemIds.length!==0&&<Toolbar title={current?(trimmed?'搜索结果':projectKind==='all'?'全部内容':pages[projectKind]):
+        trimmed&&page==='all'?'搜索结果':page==='all'&&sort!=='new'?'全部收藏':pages[page]} count={shown.length}
+        mode={mode} setMode={display} sort={sort} setSort={sortBy} page={current?projectKind:page} go={current?setProjectKind:go} tags={tags} chooseTag={chooseTag} counts={counts}
         filter={filter} setFilter={setFilter} fixed={fixed} tag={tag} removeTag={()=>filterTag('')}/>}
       {content()}
     </main>
@@ -275,7 +321,15 @@ function App(){
     </footer>
     {view && currentItem && <Detail key={view.id} item={currentItem} initial={view.tab||'report'} revision={revision} paperTheme={paperTheme} actions={actions} onClose={dismiss}/>}
     {view && !currentItem && loaded && <div className="missing-item"><Inbox size={16}/>未找到收藏 <button className="inline" onClick={dismiss}>关闭</button></div>}
-    {draft && <AddDialog draft={draft} onClose={closeAdd} onAdded={onAdded} toast={toast} settings={settings}/>}
+    {draft && <AddDialog draft={draft} onClose={closeAdd} onAdded={onAdded} toast={toast} settings={settings}
+      folders={collections} current={current?.id} refresh={()=>sync(true)}/>}
+    {organize&&<CollectionPicker folders={collections} ids={organize.ids} refresh={()=>sync(true)} onClose={()=>setOrganize(undefined)}
+      onApply={async(ids,initial)=>{
+        const add=ids.filter(id=>!initial.includes(id)),remove=initial.filter(id=>!ids.includes(id));
+        if(!add.length&&!remove.length)return;
+        await changeMembership([organize.id],add,remove);
+        await sync(true);toast('已更新收藏夹');
+      }}/>}
     {edit && <EditDialog item={edit} onClose={()=>setEdit(undefined)} act={act}/>}
     {retry && <RetryDialog item={retry} onClose={()=>setRetry(undefined)} act={act} analyzer={analyzerName}/>}
     {preferences && settings && <SettingsDialog settings={settings} setSettings={setSettings} onClose={()=>setPrefs(false)}

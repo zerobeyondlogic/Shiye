@@ -2,11 +2,11 @@
 
 Windows 本地收藏工具。粘贴链接、帖子或一段文字，拾页会保存原文，提取配图和项目仓库，按需生成中文分析报告。
 
-**[下载 Windows x64 便携版](https://github.com/zerobeyondlogic/Shiye/releases/latest)**　·　[配置分析服务](#配置分析服务)　·　[查看用量](#查看用量)　·　[备份与升级](#备份与升级)　·　[从源码构建](#从源码构建)
+**[下载 Windows x64 便携版](https://github.com/zerobeyondlogic/Shiye/releases/latest)**　·　[按项目整理](#按项目整理)　·　[配置分析服务](#配置分析服务)　·　[查看用量](#查看用量)　·　[备份与升级](#备份与升级)　·　[从源码构建](#从源码构建)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/zerobeyondlogic/Shiye@v1.1.0/docs/images/dark.png">
-  <img src="https://cdn.jsdelivr.net/gh/zerobeyondlogic/Shiye@v1.1.0/docs/images/library.png" alt="拾页收藏库，展示网页、代码仓库、文字摘录、社交帖子和论文卡片">
+  <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/zerobeyondlogic/Shiye@v1.2.0/docs/images/dark.png">
+  <img src="https://cdn.jsdelivr.net/gh/zerobeyondlogic/Shiye@v1.2.0/docs/images/library.png" alt="拾页收藏库，展示网页、代码仓库、文字摘录、社交帖子和论文卡片">
 </picture>
 
 *截图使用示例数据。[日间](docs/images/library.png) · [夜间](docs/images/dark.png)*
@@ -22,9 +22,20 @@ Windows 本地收藏工具。粘贴链接、帖子或一段文字，拾页会保
 
 关闭窗口后，程序驻留在系统托盘。右键托盘图标可收藏剪贴板内容、打开目录、设置开机自启或退出。拾页只在你主动选择时读取剪贴板。
 
+## 按项目整理
+
+点击顶部的 **收藏夹 → 新建收藏夹**，输入项目名。打开收藏夹后，可以粘贴新链接，也可以点「添加已有收藏」搜索、勾选或全选一批资料。
+
+<img src="https://cdn.jsdelivr.net/gh/zerobeyondlogic/Shiye@v1.2.0/docs/images/collections.png" alt="三个示例项目收藏夹，每个显示条目数和最近三条收藏">
+
+- 卡片或详情页的 **… → 加入收藏夹** 可以同时选择多个项目。添加新收藏时也能直接选夹或新建。
+- 在夹内按 `Ctrl + K` 搜索，或按标签、类型筛选。收藏夹菜单里的「复制全部链接」会复制夹内各条收藏的网址，跳过纯文字。
+- 归类不复制文件，也不重新调用模型。移出收藏或删除收藏夹会保留原记录、报告和源码。移入回收站的记录会从各夹隐藏，恢复后重新显示。
+- 导出的浏览器书签会按收藏夹分组。属于多个收藏夹的链接会在各组出现，JSON 导出中每条记录只出现一次。
+
 ## 一条收藏里有什么
 
-- **原始材料**　保留输入、来源链接、可读取的正文和配图。支持网页、X、小红书分享文案、公开 PDF 链接和纯文字。视频仅处理可取得的页面文字和封面。
+- **原始材料**　保留输入、来源链接、可读取的正文和配图。支持网页、X、小红书分享文案、公开 PDF 链接和纯文字。视频只处理可读取的简介、公开文字和封面，不观看或转写视频。
 - **分析报告**　开头一句说明用什么做了什么。正文保留关键步骤、证据、限制和待核实的说法。宣传语和感叹词留在原文里。
 - **项目源码**　从原文、引用和可见回复中寻找相关项目。可对 GitHub、GitLab、Gitee、GitCode、Codeberg 和 Bitbucket 的公开仓库做浅克隆，记录提交号。拾页不编译或执行下载的代码。
 - **关联收藏**　同一项目的资料可以双向跳转。对可能相关的内容，先在本地筛选，再交给所选模型比较摘要和关键词。可隐藏不合适的关联。
@@ -43,7 +54,7 @@ Windows 本地收藏工具。粘贴链接、帖子或一段文字，拾页会保
 
 首次运行检测不到 Codex 时默认「仅保存」。换用 API 后，点 **测试连接**，成功后再点 **保存设置**。测试只发送简短请求，也可能计费。已保存的 API 密钥可以留空沿用。更换接口地址时需重新填写。清除当前 API 配置会切回「仅保存」。
 
-<img src="https://cdn.jsdelivr.net/gh/zerobeyondlogic/Shiye@v1.1.0/docs/images/provider.png" width="600" alt="DeepSeek 设置，模型、密钥、可选配图和测试连接按钮">
+<img src="https://cdn.jsdelivr.net/gh/zerobeyondlogic/Shiye@v1.2.0/docs/images/provider.png" width="600" alt="DeepSeek 设置，模型、密钥、可选配图和测试连接按钮">
 
 API 需要能按要求返回 JSON。发送配图默认关闭，开启后最多附四张已下载并核对的帖子配图。请选择支持图片输入的模型。DeepSeek 的可用模型和价格见[官方文档](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/)。
 
@@ -53,12 +64,18 @@ API 需要能按要求返回 JSON。发送配图默认关闭，开启后最多�
 
 打开 **… → 用量统计**，或从设置页、首页底部进入。可查看今天、近 30 天和累计数据，按服务、模型和用途拆分。单篇报告末尾显示这条收藏历次调用的累计消耗。
 
-<img src="https://cdn.jsdelivr.net/gh/zerobeyondlogic/Shiye@v1.1.0/docs/images/usage.png" width="440" alt="用量统计示例，含输入、输出、缓存以及服务和用途分组">
+<img src="https://cdn.jsdelivr.net/gh/zerobeyondlogic/Shiye@v1.2.0/docs/images/usage.png" width="440" alt="用量统计示例，含输入、输出、缓存以及服务和用途分组">
 
 - 只统计从 v1.1.0 起由本收藏库发起的调用。其他应用和升级前的记录不计入。按本机日历日划分，近 30 天包含今天。
 - 生成报告、筛选仓库、比较关联、Codex 检索讨论和测试连接分别计数。重试也会产生调用。移入回收站不会扣除已发生的用量。
 - 优先使用接口的 `total_tokens`，否则将输入和输出相加。缓存命中已包含在输入中。未返回完整用量的调用会标注，缺失的数值不会估算。
 - 数字来自服务返回的 `usage` 或 [Codex 完成事件](https://developers.openai.com/codex/noninteractive/)。模型定价和套餐规则不同，实际费用以服务商账单为准。
+
+## B 站视频与项目链接
+
+拾页会读取 B 站视频简介，并检查 UP 主公开的置顶评论。只有视频编号和评论者 UID 与视频资料匹配，才把评论列为作者来源。识别到的仓库可按设置自动下载。在「原始内容」可查看置顶评论，在「源码」可回到出处。
+
+简介中若有链接和下一段标签连写，例如网址后直接接「GitHub 仓库」或「论文全文」，拾页会尝试按上下文拆开，保留原文。识别出的链接显示在视频详情中。评论短暂不可读时会标注读取范围，有已核对的历史记录时可继续使用。可在「设置 → 内容处理」关闭「读取 B 站置顶评论」。
 
 ## 网页受限时怎么办
 
@@ -79,7 +96,7 @@ API 需要能按要求返回 JSON。发送配图默认关闭，开启后最多�
 ## 备份与升级
 
 ```text
-Shiye-v1.1.0-win-x64/
+Shiye-v1.2.0-win-x64/
 ├── app/拾页.exe
 ├── scripts/
 └── 收藏库/                             首次启动时创建
@@ -122,9 +139,12 @@ npm.cmd run qa
 ```powershell
 node scripts/collect.mjs "https://github.com/zerobeyondlogic/Shiye" --preview
 node scripts/collect.mjs "用温度传感器每十分钟记录一次室温。" --wait
-node scripts/collect.mjs --file "原文.txt" --wait --show
+node scripts/collect.mjs --file "原文.txt" --collection "环境监测" --wait --show
+node scripts/collect.mjs --collections
 node scripts/collect.mjs --help
 ```
+
+`--collection` 会复用同名收藏夹，找不到时新建。配合 `--get 收藏编号` 可把已有记录加入指定项目。`--preview` 只做预览，不创建收藏夹。
 
 也可让支持执行本地命令的助手通过 `--stdin --wait` 提交原文。用标准输入或 UTF-8 文件传递不可信内容，避免把正文拼成命令。命令逐条返回 JSON，包括编号、重复状态、目录、报告路径和可用的用量记录。
 

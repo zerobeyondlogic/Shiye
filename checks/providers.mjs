@@ -7,6 +7,7 @@ import {createServer} from 'node:http';
 import {join, resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright-core';
+import {checkCollections} from './collections.mjs';
 
 // Run only against an isolated test instance and a loopback Chat Completions server.
 const exe=resolve(process.env.SHIYE_EXE || 'app/拾页.exe');
@@ -161,6 +162,7 @@ try{
   assert.equal(cleared.analysis.compatible.hasKey,false);
   const local=await save('仅保存在本机的文字。');
   await until(async()=>(await api('items/'+local.id)).status==='saved');
+  await checkCollections({page,api,addr,until,button,shot,id,essay});
   assert.equal(requests.length,3);
   assert.deepEqual(errors,[]);
   console.log('PASS: settings, probe, report, deduplication, usage, errors, local mode.');

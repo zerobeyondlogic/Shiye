@@ -32,10 +32,46 @@ internal static partial class Links
     [GeneratedRegex(@"^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,99}$", RegexOptions.CultureInvariant)]
     private static partial Regex SegmentPattern();
 
+    // Only split a probable label when it introduces the next URL. Don't strip arbitrary CJK paths.
+    [GeneratedRegex(@"(?<url>https?://[^\s<>""'\u200b，。！；、【】（）“”‘’：｜]{1,4096}?)(?<label>(?:GitHub|GitLab|Gitee|Codeberg|Bitbucket)(?:[ \t]*(?:项目|代码|开源)?(?:仓库|链接|地址|源码|Repo))?|(?:项目|官方|代码|开源|源码|演示|文档|模型|论文|视频|数据集)(?:主页|网站|官网|仓库|地址|全文|原文|下载|链接|代码|源码|页面)?|仓库|官网|主页|原文|全文|源码|Paper|Code|Demo|Website|Project Page)(?<gap>[ \t]*(?:[（(][^()（）\n]{1,48}[）)][ \t]*)?(?:[：:]\s*|[ \t]+))(?=https?://|(?:www\.)?(?:github|gitlab|gitee)\.com/|arxiv\.org/)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,500)]
+    private static partial Regex JoinedLabels();
+
+    public static string SeparateLabels(string text)
+    {
+        if(!text.Contains("://",StringComparison.Ordinal))return text;
+        return JoinedLabels().Replace(text,m=>{
+            string url=m.Groups["url"].Value;
+            string label=m.Groups["label"].Value;
+            if(!Uri.TryCreate(url,UriKind.Absolute,out var prefix)||!prefix.IdnHost.Contains('.')||
+               prefix.Query.Length>0||prefix.Fragment.Length>0||prefix.UserInfo.Length>0)return m.Value;
+            // A project or path might legitimately end in "GitHub" or "Code".
+            if(char.IsAsciiLetter(label[0])&&prefix.AbsolutePath!="/")return m.Value;
+            if(GitHosts.Contains(prefix.IdnHost)&&RepositoryUrl(prefix)==null)return m.Value;
+            return url+"\n"+label+m.Groups["gap"].Value;
+        });
+    }
+
+    public static string[] SourceLinks(string text)
+    {
+        var urls=new List<string>();
+        foreach(var url in Extract(Intake.Expand(text)))
+        {
+            try
+            {
+                var link=Normalize(url);
+                if(link.Url!=Social.ForModel(link.Url)||urls.Contains(link.Url))continue;
+                urls.Add(link.Url);
+                if(urls.Count>=16)break;
+            }
+            catch(InputException){ }
+        }
+        return urls.ToArray();
+    }
+
     public static string[] Extract(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return [];
-        return UrlPattern().Matches(text.Clip(150000)).Select(m =>
+        return UrlPattern().Matches(SeparateLabels(text.Clip(150000))).Select(m =>
         {
             string s = m.Value.TrimEnd('.', ',', ';', '!', '?', ']', '}', '`', '…');
             while (s.EndsWith(')') && s.Count(c => c == ')') > s.Count(c => c == '(')) s = s[..^1];

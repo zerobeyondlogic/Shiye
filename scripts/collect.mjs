@@ -6,8 +6,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const base=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const args=process.argv.slice(2);
-const flags=new Set(['--wait','--show','--preview','--stdin','--help','--full']);
-const pairs=new Set(['--file','--get','--mode','--timeout','--test-port']);
+const flags=new Set(['--wait','--show','--preview','--stdin','--help','--full','--collections']);
+const pairs=new Set(['--file','--get','--mode','--timeout','--test-port','--collection']);
 const opts={},literal=[];
 for(let i=0;i<args.length;i++){
   const a=args[i];
@@ -53,6 +53,8 @@ async function main(){
   node scripts/collect.mjs --stdin --wait
   node scripts/collect.mjs --file "原文.txt" --preview
   node scripts/collect.mjs --get 收藏编号 --wait --show
+  --collections         列出收藏夹
+  --collection "名称"   将本次内容加入指定收藏夹，不存在时创建。可与 --get 合用
   --mode auto|one|split|text   自动、合并、仅拆链接、纯文字
   --wait   等待完成（默认上限 1200 秒，可用 --timeout 调整）
   --full   一并输出报告正文         --show   打开对应收藏
@@ -62,6 +64,12 @@ async function main(){
   const timeout=Number(opts.timeout??1200);
   if(!Number.isFinite(timeout)||timeout<1)throw new Error('等待时间不正确');
   if(opts.get && !/^[a-f0-9]{12}$/.test(opts.get))throw new Error('收藏编号无效。');
+  if(opts.collections){
+    await connect();
+    const list=await api('collections');
+    console.log(JSON.stringify(list.map(({id,name,itemIds})=>({id,name,count:itemIds.length}))));
+    return;
+  }
   let input='';
   if(!opts.get){
     if(opts.file)input=await readFile(resolve(opts.file),'utf8');
@@ -77,7 +85,18 @@ async function main(){
     console.log(JSON.stringify(await api('preview',{content:input,mode:opts.mode})));return;
   }
   const settings=await api('settings');
-  const entries=opts.get?[{id:opts.get}]:(await api('items',{content:input,mode:opts.mode})).items;
+  const collectionIds=[];
+  if(opts.collection!==undefined){
+    if(!opts.collection.trim())throw new Error('请填写收藏夹名称。');
+    if(opts.get){
+      const current=await api('items/'+opts.get);
+      if(current.trashed)throw new Error('请先恢复收藏。');
+    }else await api('preview',{content:input,mode:opts.mode});
+    const folder=await api('collections',{name:opts.collection,reuse:true});
+    collectionIds.push(folder.id);
+    if(opts.get)await api('collections/members',{itemIds:[opts.get],add:collectionIds});
+  }
+  const entries=opts.get?[{id:opts.get}]:(await api('items',{content:input,mode:opts.mode,collectionIds})).items;
   if(opts.show && entries.length)await api('show?id='+entries[0].id,{});
   let incomplete=false;
   const until=Date.now()+timeout*1000;
@@ -93,6 +112,7 @@ async function main(){
         status:e.status,summary:e.summary,finding:e.finding||undefined,tags:e.tags,issues:e.issues,folder,
         analysisBy:e.analysisBy||(e.analyzed?'Codex':undefined),usage:e.usage?.calls?e.usage:undefined,
         detail:origin+'/#item/'+id,report:e.report?join(folder,'分析报告.md'):null,
+        collections:e.collections?.map(c=>({...c,detail:origin+'/#collection/'+c.id})),
         references:(e.references||[]).map(r=>({...r,detail:origin+'/#item/'+r.id})),
         photos:(e.photos||[]).map(p=>({source:p.postUrl,caption:p.caption||p.relation,path:join(folder,p.file)})),
         repositories:e.repos.map(r=>({url:r.url,commit:r.commit,path:r.directory?join(folder,r.directory):null,error:r.error,omittedFiles:r.omittedFiles||undefined})),

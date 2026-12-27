@@ -24,11 +24,21 @@ internal sealed partial class Library : IDisposable
             PRAGMA journal_mode=WAL;
             PRAGMA busy_timeout=5000;
             PRAGMA synchronous=FULL;
+            PRAGMA foreign_keys=ON;
             CREATE TABLE IF NOT EXISTS entries(
               id TEXT PRIMARY KEY, url_key TEXT NOT NULL UNIQUE, created INTEGER NOT NULL,
               card TEXT NOT NULL, payload TEXT NOT NULL, search TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS by_date ON entries(created DESC);
+            CREATE TABLE IF NOT EXISTS collections(
+              id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE
+            );
+            CREATE TABLE IF NOT EXISTS collection_items(
+              collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+              item_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+              PRIMARY KEY(collection_id,item_id)
+            ) WITHOUT ROWID;
+            CREATE INDEX IF NOT EXISTS collections_by_item ON collection_items(item_id);
             CREATE TABLE IF NOT EXISTS model_usage(
               time_ms INTEGER NOT NULL, item_id TEXT, service TEXT NOT NULL, task TEXT NOT NULL,
               input INTEGER, output INTEGER, cached INTEGER, total INTEGER
@@ -136,6 +146,7 @@ internal sealed partial class Library : IDisposable
         var added = new List<Added>();
         lock (gate)
         {
+            var collections = CheckedCollections(req.CollectionIds);
             foreach (var input in submissions)
             {
                 var link = input.Link;
@@ -155,7 +166,8 @@ internal sealed partial class Library : IDisposable
                         existing.Issues = [];
                     }
                     if (restored) existing.Trashed = null;
-                    if (restored || enriched) Save(existing, true);
+                    if (restored || enriched) Save(existing, true, collectionIds:collections);
+                    else if (collections.Length > 0) ChangeMembership(new([existing.Id],collections));
                     added.Add(new(existing.Id, existing.Url, true, restored, enriched));
                     continue;
                 }
@@ -168,7 +180,7 @@ internal sealed partial class Library : IDisposable
                     Tags = Text.Tags(req.Tags ?? [])
                 };
                 entry.Folder = entry.ExpectedFolder;
-                Save(entry, true);
+                Save(entry, true, collectionIds:collections);
                 added.Add(new(entry.Id, entry.Url, false));
             }
         }
@@ -233,7 +245,7 @@ internal sealed partial class Library : IDisposable
         }
     }
 
-    void Save(Entry e, bool sync, LinkPlan? links = null)
+    void Save(Entry e, bool sync, LinkPlan? links = null, string[]? collectionIds = null)
     {
         var neighbors = sync && e.Analyzed != null ? References(e.Id) : [];
         e.Updated = DateTimeOffset.Now;
@@ -247,7 +259,7 @@ internal sealed partial class Library : IDisposable
                 if (e.Status == Stage.Ready) e.Status = Stage.Attention;
             }
         }
-        using var transaction = links == null ? null : db.BeginTransaction();
+        using var transaction = links != null || collectionIds is {Length:>0} ? db.BeginTransaction() : null;
         using var cmd = Command("""
             INSERT INTO entries(id,url_key,created,card,payload,search)
               VALUES($p0,$p1,$p2,$p3,$p4,$p5)
@@ -255,9 +267,10 @@ internal sealed partial class Library : IDisposable
             """, e.Id, e.Key, e.Created.ToUnixTimeMilliseconds(), Json.Encode(e.Card()), Json.Encode(e), e.Searchable());
         cmd.Transaction = transaction;
         cmd.ExecuteNonQuery();
-        if (links != null && transaction != null)
+        if (transaction != null)
         {
-            ApplyLinks(e.Id,links,transaction);
+            if(links != null) ApplyLinks(e.Id,links,transaction);
+            if(collectionIds is {Length:>0}) AddMembers([e.Id],collectionIds,transaction);
             transaction.Commit();
         }
         if (sync && (neighbors.Length>0 || links is { Links.Length:>0 }))
@@ -277,15 +290,17 @@ internal sealed partial class Library : IDisposable
             var parts=discussion.Posts.Select(p=>$"## {p.Relation} @{p.Author}\n\n{p.Url}\n\n{p.Text}\n\n"+
                 string.Concat(e.Photos.Where(x=>x.PostUrl==p.Url).Select(x=>$"![{Text.Md(x.Caption ?? x.Relation)}](<{x.File}>)\n\n"))+
                 (p.Repositories.Length>0?(p.Verified?"链接已核对":"待核对链接")+"\n"+string.Join('\n',p.Repositories):""));
-            Put("引用与回复.md",$"# 引用与回复\n\n主帖 {e.Url}\n\n仅收录公开可见的相关内容。\n\n"+string.Join("\n\n---\n\n",parts)+"\n");
+            var heading=discussion.Platform==Bilibili.Platform?"# UP 主置顶评论\n\n视频":"# 引用与回复\n\n主帖";
+            Put("引用与回复.md",$"{heading} {e.Url}\n\n仅收录公开可见的相关内容。\n\n"+string.Join("\n\n---\n\n",parts)+"\n");
         }
         if (e.Original.Length > 0) Put("原始内容.txt", e.Original);
         if (e.Supplement.Length > 0 || File.Exists(Path.Combine(dir, "补充原文.txt"))) Put("补充原文.txt", e.Supplement);
         if (e.Note.Length > 0 || File.Exists(Path.Combine(dir, "我的笔记.md"))) Put("我的笔记.md", e.Note);
-        if (e.Url.Length > 0 || e.Related.Length > 0) Put("原始链接.txt", string.Join('\n', new[] { e.Url }.Concat(e.Related).Where(u=>u.Length>0)) + "\n");
+        var linked=e.LinkedUrls();
+        if (e.Url.Length > 0 || linked.Length > 0) Put("原始链接.txt", string.Join('\n', new[] { e.Url }.Concat(linked).Where(u=>u.Length>0)) + "\n");
         Put("收藏.json", JsonSerializer.Serialize(new {
             e.Id, e.Url, e.Title, e.SourceTitle, e.ResolvedUrl, e.Kind, e.Author, e.Summary, e.Finding, e.Tags, e.Note, e.Starred,
-            e.Created, e.Updated, e.Trashed, e.Status, e.Analyzed, e.AnalysisBy, e.Evidence, e.Issues, e.Repos, e.Candidates, e.PdfFile, e.Cover, e.Photos, e.Related, e.ContentSource, e.Discussion
+            e.Created, e.Updated, e.Trashed, e.Status, e.Analyzed, e.AnalysisBy, e.Evidence, e.Issues, e.Repos, e.Candidates, e.PdfFile, e.Cover, e.Photos, Related=linked, e.ContentSource, e.Discussion
         }, Json.Pretty));
     }
 

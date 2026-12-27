@@ -76,12 +76,12 @@ internal sealed class PublicWeb : IPublicWeb, IDisposable
         catch { socket.Dispose(); throw; }
     }
 
-    // t.co identifies the original destination in its redirect. Do not download
+    // t.co and b23.tv identify the original destination in their redirect. Do not download
     // arbitrary third-party attachments just to recover a repository link.
     public async Task<Uri> ExpandShortLink(string url, CancellationToken ct)
     {
         var address = Links.PublicUri(url);
-        if (address.IdnHost != "t.co") throw new InputException("无法识别的短链接。");
+        if (address.IdnHost is not ("t.co" or "b23.tv")) throw new InputException("无法识别的短链接。");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(8));
         using var request = new HttpRequestMessage(HttpMethod.Get, address);

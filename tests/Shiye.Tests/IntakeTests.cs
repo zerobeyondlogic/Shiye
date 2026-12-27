@@ -5,6 +5,44 @@ namespace Shiye.Tests;
 
 public sealed class IntakeTests
 {
+    [Fact]
+    public void MissingSpacesBetweenProjectLinksAreRepairedWithoutRewritingOriginal()
+    {
+        const string source="项目主页：https://field-map.github.io/GitHub 仓库（Apache-2.0）：https://github.com/demo/Field-Map论文全文：https://arxiv.org/html/2501.00001v2";
+        string[] expected=["https://field-map.github.io/","https://github.com/demo/Field-Map","https://arxiv.org/html/2501.00001v2"];
+        Assert.Equal(expected,Links.Extract(source));
+        Assert.Equal(expected,Links.SourceLinks(source));
+        Assert.Equal(expected[1],Assert.Single(Extract.Repositories(null,null,source,"地图")).Url);
+        var record=Assert.Single(Intake.Parse(new(Content:source)));
+        Assert.Equal(source,record.Original);
+        Assert.Equal(expected,record.Related);
+        Assert.Equal(Links.SeparateLabels(source),Links.SeparateLabels(Links.SeparateLabels(source)));
+        Assert.Equal(new[]{"https://demo.io/","https://github.com/lab/file"},Links.Extract("https://demo.io/GitHub: https://github.com/lab/file"));
+    }
+
+    [Theory]
+    [InlineData("https://example.org/合法中文路径/论文全文")]
+    [InlineData("https://field-map.github.io/GitHub")]
+    [InlineData("https://example.org/guide/GitHub 仓库：https://github.com/acme/project")]
+    [InlineData("https://github.com/demo/GitHub 仓库：https://github.com/demo/next")]
+    [InlineData("https://github.com/demo/Decode: https://example.org/")]
+    [InlineData("https://example.com/search?q=GitHub 仓库：https://github.com/x/y")]
+    [InlineData("https://example.com/page?return=https://github.com/x/y")]
+    [InlineData("https://example.com/演示项目文档")]
+    public void GenuinePathsStayIntact(string text)=>Assert.Equal(text,Links.SeparateLabels(text));
+
+    [Fact]
+    public void SharedVideoWithProjectLinksKeepsItsVideoAsThePrimarySource()
+    {
+        const string video="https://www.bilibili.com/video/BV1234567890/";
+        var input=video+" 介绍与资料 https://example.org/info";
+        var item=Assert.Single(Intake.Parse(new(Content:input)));
+        Assert.Equal(video,item.Link.Url);
+        Assert.Equal("https://example.org/info",Assert.Single(item.Related));
+        Assert.Equal("text",Assert.Single(Intake.Parse(new(Content:input,Mode:"text"))).Link.Kind);
+        Assert.Equal(2,Intake.Parse(new(Content:input,Mode:"split")).Length);
+    }
+
     [Theory]
     [InlineData("https://github.com/Owner/Project.git/?utm_source=foo", "https://github.com/owner/project")]
     [InlineData("https://github.com/Owner/Project/tree/branch1", "https://github.com/Owner/Project/tree/branch1")]

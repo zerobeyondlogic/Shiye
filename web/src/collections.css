@@ -1,0 +1,83 @@
+/* Folder tabs and empty space follow the same paper and ink colors as the reading view. */
+.collection-toolbar{padding-block:22px 18px}
+.collection-toolbar .btn,.project-header .btn{min-height:40px;padding:0 16px}
+.collection-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 24px;padding-top:15px}
+.project-folder{
+  --folder-paper:color-mix(in srgb,var(--card) 93%,var(--accent));
+  position:relative;isolation:isolate;min-width:0;border-radius:0 8px 8px 8px;
+  border:1px solid var(--line);background:var(--folder-paper);padding:14px 21px 18px;transition:border-color .15s;
+}
+.project-folder::before{
+  content:'';position:absolute;box-sizing:border-box;top:-12px;left:14%;width:17%;height:13px;
+  background:var(--folder-paper);border:1px solid var(--line);border-bottom:0;transform:skew(28deg);
+  transform-origin:bottom left;border-radius:6px 5px 0 0;transition:border-color .15s;
+}
+.project-folder::after{
+  content:'';position:absolute;left:-1px;top:-12px;height:14px;width:22%;background:var(--folder-paper);
+  border:1px solid var(--line);border-width:1px 0 0 1px;border-radius:6px 0 0;transition:border-color .15s;
+}
+.project-folder:is(:hover,:focus-within),.project-folder:is(:hover,:focus-within)::before,
+.project-folder:is(:hover,:focus-within)::after{border-color:var(--bar)}
+.project-label{display:flex;gap:6px;align-items:center;margin-right:-10px}
+.project-label h2{font:600 21px/1.5 var(--serif);margin-right:auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.project-label>.icon-button{position:relative;color:var(--mute);z-index:2}
+.project-count{font-size:12.5px;line-height:1.8;font-variant-numeric:tabular-nums;color:var(--mute)}
+.project-preview{border-top:1px solid var(--line);margin-top:15px;padding-top:11px;min-height:105px;font:400 13.5px/1.6 var(--sans);color:var(--soft)}
+.project-preview>div,.pick-row,.detail-folder,.collection-field{display:flex;align-items:center;gap:9px}
+.project-preview>div{min-height:30px}
+.project-preview>span{display:block;font-size:13px;padding:5px 0;color:var(--mute)}
+.project-preview>div>span:last-child,.collection-field>span,.select-matches>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.project-preview .kind-icon,.pick-row .kind-icon{color:var(--mute);flex-shrink:0}
+.project-header{padding-top:15px}
+.project-back{color:var(--mute)}
+.project-header>.row{margin-right:-10px;padding-block:4px 15px;border-bottom:1px solid var(--line)}
+.project-header h1{flex:1;font:600 28px/1.5 var(--serif);min-width:0;overflow-wrap:anywhere}
+.project-start{justify-content:center;gap:12px;flex-wrap:wrap;margin-top:22px}
+.project-start .btn{margin-top:0}
+.detail-folder{color:var(--accent);min-height:26px;gap:5px;overflow-wrap:anywhere;max-width:100%}
+.detail-folder:hover{text-decoration:underline;text-underline-offset:3px}
+.collection-name,.collection-picker{width:min(460px,calc(100vw - 34px))}
+.collection-question{overflow-wrap:anywhere;font:400 16px/1.9 var(--serif)}
+.collection-field{font-weight:500;min-height:44px;line-height:1.6;border-block:1px solid var(--line);padding:8px 0;margin-bottom:-10px}
+.collection-field>span{flex:1;min-width:0;font-size:13px;text-align:right;color:var(--mute);font-weight:400}
+.collection-field>span.chosen{color:var(--accent);font-weight:500}
+.collection-field svg{color:var(--mute)}
+.picker-panel{padding:0 30px 19px}
+.picker-sticky{position:sticky;top:0;z-index:1;background:var(--bg)}
+.picker-panel .search{padding-inline:4px;border-top:1px solid var(--ink)}
+.picker-panel .search input{font-size:14px}
+.select-matches{font-size:13px;color:var(--mute);border-bottom:1px solid var(--line);min-height:44px}
+.select-matches>span{flex:1;min-width:0}
+.select-matches button{white-space:nowrap;flex-shrink:0;gap:0}
+.pick-row{cursor:pointer;gap:14px;min-height:52px;padding:11px 4px;color:var(--soft);border-bottom:1px solid var(--line)}
+.pick-row:first-child{border-top:1px solid var(--line)}
+.pick-row:hover,.pick-row:has(input:focus-visible){background:var(--hover)}
+.pick-row:has(input:checked){color:var(--accent)}
+.pick-title{flex:1;min-width:0;line-height:1.7;overflow-wrap:anywhere}
+.pick-row small{display:block;font:400 12px/1.7 var(--sans);color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick-row input{width:16px;height:16px;flex-shrink:0;accent-color:var(--accent);cursor:pointer}
+.pick-row input:focus-visible{outline:1px solid var(--accent);outline-offset:3px}
+.picker-panel .error-text{padding-top:10px}
+.picker-empty{padding:36px 8px 44px;font:400 16px/1.8 var(--serif);text-align:center;color:var(--mute)}
+@media(max-width:940px){.collection-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 20px}}
+@media(max-width:710px){
+ .mast nav{gap:clamp(12px,4.5vw,26px)}
+ .collection-toolbar{padding-block:13px}
+ .project-header{padding-top:4px}
+ .project-header h1{font-size:23px}
+ .project-header>.row{gap:5px}
+ .project-header .btn{font-size:12.5px;padding-inline:13px}
+}
+@media(max-width:590px){
+ .collection-grid{grid-template-columns:minmax(0,1fr);gap:28px}
+ .picker-panel{padding-inline:18px}
+ .collection-picker .dialog-foot,.existing-picker .dialog-foot{padding-inline:17px;gap:7px}
+ .collection-picker .dialog-foot .btn,.existing-picker .dialog-foot .btn{padding-inline:12px}
+ .project-label h2{font-size:20px}
+}
+@media(max-width:365px){
+ .collection-picker .dialog-foot .inline svg,.existing-picker .dialog-foot .btn svg{display:none}
+ .project-header .btn svg{display:none}
+ .mast nav{gap:12px;justify-content:space-between}
+ .mast nav .nav-link{font-size:13px}
+}

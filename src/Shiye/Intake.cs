@@ -60,6 +60,9 @@ internal static partial class Intake
         // citations remains a text entry, so no arbitrary citation becomes its title.
         var main = !plain && (links.Length == 1 || together && links.Length > 0) ? links[0] :
             !plain && links.Count(i => i.Kind == "post") == 1 ? links.First(i => i.Kind == "post") : null;
+        if(!plain && main==null && links.Length>1 && links.Count(l=>l.Kind=="video")==1 &&
+            links[0].Kind=="video" && (links[0].Host=="b23.tv" || Bilibili.VideoId(new Uri(links[0].Url))!=null))
+            main=links[0];
         if (main != null && (together || !(main.Kind == "code" && caption.Length > 350)))
             return [new(main, content, links.Where(i => i.Key != main.Key).Select(i => i.Url).ToArray())];
 

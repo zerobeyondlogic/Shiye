@@ -156,10 +156,12 @@ internal sealed class Collector(Library library, IPublicWeb web, IGitStore git, 
         {
             if (isText) page = new(entry.Title,"","",null,"text","",[]);
             else if (Social.XPost(source!) != null) page = await Social.ReadX(web,source!,ct,prefs.ReadXThread,library.Paths,lookup);
+            else if (Bilibili.VideoId(source!) != null) page = await Bilibili.Read(web,source!,ct,prefs.ReadBiliPins);
             else
             {
                 var file = await web.Read(entry.Url, false, ct);
                 page = file.IsPdf ? await Attachments.Pdf(file, folder, ct) :
+                    Bilibili.VideoId(file.Address)!=null ? await Bilibili.Read(web,file.Address,ct,prefs.ReadBiliPins,file) :
                     Social.IsRed(source!) || Social.IsRed(file.Address) ? Social.ParseRed(file) :
                     Social.XPost(file.Address) != null ? await Social.ReadX(web,file.Address,ct,prefs.ReadXThread,library.Paths,lookup) : Extract.Parse(file);
             }
@@ -172,13 +174,21 @@ internal sealed class Collector(Library library, IPublicWeb web, IGitStore git, 
         }
 
         var primary = entry.RepositoryHint ?? Links.RepositoryUrl(entry.Url) ?? Links.RepositoryUrl(page.Url);
+        bool biliVideo=Uri.TryCreate(page.Url,UriKind.Absolute,out var finalUrl)&&Bilibili.VideoId(finalUrl)!=null;
+        string material=page.Body.Length>0?page.Body:page.Description;
+        string[] articleLinks=biliVideo||Links.SeparateLabels(material)!=material?Links.SourceLinks(material):[];
         var candidates = new List<Candidate>();
         if (primary != null) candidates.Add(new(primary, 100));
         candidates.AddRange(page.Candidates);
         if (entry.Supplement.Length > 0 || entry.Original.Length > 0)
             candidates.AddRange(Extract.Repositories(null, null, Intake.Expand(entry.Original + "\n" + entry.Supplement), page.Title));
         var ranked = candidates.OrderByDescending(r => r.Score).DistinctBy(r => r.Url, StringComparer.OrdinalIgnoreCase).Take(12).ToArray();
-        if (prefs.ReadXThread && page.Discussion is { } latest && entry.Discussion is { } saved &&
+        if (prefs.ReadBiliPins && page.Discussion is {Platform:Bilibili.Platform,Unavailable:true} &&
+            entry.Discussion is {Platform:Bilibili.Platform,Posts.Length:>0} oldPins)
+            page=page with {Discussion=oldPins with {Cached=true,Unavailable=true}};
+        if (!prefs.ReadBiliPins && page.Discussion?.Platform==Bilibili.Platform)
+            page=page with {Discussion=null};
+        if (prefs.ReadXThread && page.Discussion is {Platform:null} latest && entry.Discussion is {Platform:null} saved &&
             (latest.Index==null && saved.Index!=null || latest.Posts.Length==0 && saved.Posts.Length>0 ||
              !latest.Expanded && saved.Expanded && entry.Body.Length>page.Body.Length ||
              saved.Posts.Any(prev=>prev.Verified && (prev.Repositories.Length>0 || prev.MediaLink!=null) && !latest.Posts.Any(p=>p.Url==prev.Url&&p.Verified))))
@@ -190,17 +200,18 @@ internal sealed class Collector(Library library, IPublicWeb web, IGitStore git, 
                 Discussion=new(latest.Index??saved.Index,latest.Expanded||saved.Expanded,
                     Math.Max(latest.VisibleReplies,saved.VisibleReplies),refs,true,latest.Searched,useOldBody?saved.TextSource:latest.TextSource)};
         }
-        var confirmed=page.Discussion?.Posts.Where(x=>x.Verified&&x.Relation=="作者续帖")
+        var confirmed=page.Discussion?.Posts.Where(x=>x.Verified&&x.Relation is "作者续帖" or Bilibili.Pin)
             .SelectMany(p=>p.Repositories).Select(x=>new Candidate(x,92))??[];
         ranked=ranked.Concat(confirmed).OrderByDescending(x=>x.Score)
             .DistinctBy(x=>x.Url,StringComparer.OrdinalIgnoreCase).Take(12).ToArray();
         var trusted=ranked.Where(x=>x.Score>=85).Select(x=>x.Url).ToArray();
-        var ordinary=page.Discussion==null?Extract.BestRepo(ranked):null;
+        var ordinary=page.Discussion==null||page.Discussion.Platform==Bilibili.Platform?Extract.BestRepo(ranked):null;
         string[] selected=primary!=null?[primary]:trusted.Length>0?trusted.Take(4).ToArray():ordinary!=null?[ordinary]:[];
         bool allowClone = prefs.AutoClone || entry.RepositoryHint != null;
         entry = Update(e =>
         {
             e.ResolvedUrl = isText ? null : page.Url;
+            if(material.Length>0)e.SourceLinks=articleLinks;
             e.Discussion = page.Discussion;
             e.ContentSource = isText ? "text" : sourceKind == "post" ? "post" : "web";
             if (page.Title.Length > 0)
@@ -335,13 +346,18 @@ internal sealed class Collector(Library library, IPublicWeb web, IGitStore git, 
         if (entry.Original.Length > 0) evidence.Add(isText ? "提交的原始文字" : "随链接提交的文字");
         if (entry.Body.Length > 0) evidence.Add(entry.Discussion?.TextSource=="FxTwitter" ? "通过 FxTwitter 补全并核对开头的 X 长文" :
             entry.PdfFile != null ? "PDF 文字节选" :
+            page.Discussion?.Platform==Bilibili.Platform ? "B 站视频简介" :
             entry.Kind == "video" ? "视频页面文字" : page.Kind == "post" ? "帖子公开文字" : "网页正文节选");
         if (!string.IsNullOrWhiteSpace(entry.Description) && entry.PdfFile == null) evidence.Add("页面简介");
         if (supplied > 0) evidence.Add("手动补充的原文");
         if(entry.Discussion is {} discussion)
         {
             var count=discussion.Posts.Count(p=>p.Verified&&p.Repositories.Length>0&&p.Repositories.Any(u=>entry.Repos.Any(r=>r.Url==u)));
-            if(count>0)evidence.Add($"{count} 条经 X 公开嵌入核对的项目来源帖");
+            if(discussion.Platform==Bilibili.Platform)
+            {
+                if(discussion.Posts.Length>0)evidence.Add("经视频编号和作者 UID 核对的 UP 主置顶评论");
+            }
+            else if(count>0)evidence.Add($"{count} 条经 X 公开嵌入核对的项目来源帖");
             if(discussion.Cached)evidence.Add("此前保存的公开讨论记录");
         }
         if (slices.Count > 0) evidence.Add($"{slices.Count} 个仓库的源码、文档节选");

@@ -9,7 +9,9 @@ internal sealed partial class Library
         lock (gate)
         {
             var entry = Get(id);
+            entry.Related = entry.LinkedUrls();
             entry.Usage = ItemUsage(id);
+            entry.Collections = entry.Trashed == null ? CollectionsForItem(id) : [];
             entry.References = entry.Trashed == null ? References(id) : [];
             entry.Report = WithReferenceFooter(entry.Report,entry.References);
             return entry;

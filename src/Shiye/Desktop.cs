@@ -61,7 +61,8 @@ internal sealed class Desktop(Library db, Startup startup)
         StorePaths.NoReparse(dest);
         Directory.CreateDirectory(dest);
         var name = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
-        var items = db.Cards().Where(x => x.GetProperty("trashed").ValueKind == System.Text.Json.JsonValueKind.Null)
+        var snapshot = db.Snapshot();
+        var items = snapshot.Items.Where(x => x.GetProperty("trashed").ValueKind == System.Text.Json.JsonValueKind.Null)
             .Select(c => db.Detail(c.GetProperty("id").GetString()!)).ToArray();
         var b = new System.Text.StringBuilder("""
             <!DOCTYPE NETSCAPE-Bookmark-file-1>
@@ -71,16 +72,26 @@ internal sealed class Desktop(Library db, Startup startup)
             <DL><p>
             """);
         b.AppendLine();
-        foreach (var i in items)
+        void Bookmark(Entry i)
         {
-            if (i.Url.Length == 0) continue;
+            if (i.Url.Length == 0) return;
             b.AppendLine($"    <DT><A HREF=\"{System.Net.WebUtility.HtmlEncode(i.Url)}\" ADD_DATE=\"{i.Created.ToUnixTimeSeconds()}\">{System.Net.WebUtility.HtmlEncode(i.Title)}</A>");
         }
+        var byId=items.ToDictionary(e=>e.Id);
+        foreach(var collection in snapshot.Collections)
+        {
+            b.AppendLine($"    <DT><H3>{System.Net.WebUtility.HtmlEncode(collection.Name)}</H3>");
+            b.AppendLine("    <DL><p>");
+            foreach(var id in collection.ItemIds)
+                if(byId.TryGetValue(id,out var item)) Bookmark(item);
+            b.AppendLine("    </DL><p>");
+        }
+        foreach(var item in items.Where(e=>e.Collections is not {Length:>0})) Bookmark(item);
         b.AppendLine("</DL><p>");
         StorePaths.AtomicWrite(Path.Combine(dest, name + "-书签.html"), b.ToString());
         StorePaths.AtomicWrite(Path.Combine(dest, name + "-收藏.json"), System.Text.Json.JsonSerializer.Serialize(
             items.Select(e => new { e.Id, e.Url, e.Title, e.Author, e.Tags, e.Created, e.Starred, e.Kind, e.Summary, e.Finding,
-                e.Note, e.Folder, e.Repos, e.Analyzed, e.AnalysisBy, e.Status, e.Report, e.Original, e.Related, e.Supplement, e.Photos, e.References }), Json.Pretty));
+                e.Note, e.Folder, e.Repos, e.Analyzed, e.AnalysisBy, e.Status, e.Report, e.Original, e.Related, e.Supplement, e.Photos, e.References, e.Collections }), Json.Pretty));
         return dest;
     }
 

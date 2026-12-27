@@ -4,8 +4,8 @@ import { ChartNoAxesColumn,Check,ChevronDown,Ellipsis,FolderOpen,LayoutGrid,List
 import { kinds,sortLabels,type CardData,type Kind,type Mode,type PageKey,type Sort,type Theme } from './model';
 import { Dialog,IconButton,Popover } from './ui';
 
-const sections = {all:'全部',star:'星标',timeline:'时间线',tasks:'任务队列'} as const;
-export const pages:Record<string,string>={all:'最近收藏',star:'星标收藏',timeline:'时间线',tasks:'任务队列',
+const sections = {all:'全部',star:'星标',collections:'收藏夹',timeline:'时间线',tasks:'任务队列'} as const;
+export const pages:Record<string,string>={all:'最近收藏',star:'星标收藏',collections:'收藏夹',timeline:'时间线',tasks:'任务队列',
   trash:'回收站',...Object.fromEntries(Object.entries(kinds).map(([k,v])=>[k,v.name]))};
 
 export type PaperTheme={dark:boolean;setTheme:(t:Theme)=>void};

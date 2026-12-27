@@ -77,11 +77,16 @@ internal static class Api
         }
         var version=typeof(Program).Assembly.GetName().Version!.ToString(3);
         app.MapGet("/api/ping", () => new { product = "shiye", version, revision = db.Revision });
-        app.MapGet("/api/library", () =>
+        app.MapGet("/api/library", () => db.Snapshot());
+        app.MapGet("/api/collections", () => db.Collections());
+        app.MapPost("/api/collections", (CollectionRequest data) => db.CreateCollection(data.Name,data.Reuse));
+        app.MapPatch("/api/collections/{id}", (string id,CollectionRequest data) => db.RenameCollection(id,data.Name));
+        app.MapDelete("/api/collections/{id}", (string id) =>
         {
-            var revision = db.Revision;
-            return new { revision, items = db.Cards() };
+            db.DeleteCollection(id);
+            return new { ok=true };
         });
+        app.MapPost("/api/collections/members", (MembershipChange data) => new { changed=db.ChangeMembership(data) });
         app.MapGet("/api/search", (string? q) => db.Search(q));
         app.MapGet("/api/usage", (string? period) => db.Usage(period));
         app.MapPost("/api/preview", (PreviewRequest data) => Intake.Preview(data));
@@ -142,7 +147,7 @@ internal static class Api
                 root = db.Paths.Root, autoStart = desktop.Startup.Active, canStart = desktop.Startup.Available,
                 git = ProcessTools.Git != null, prefs.AutoClone, prefs.Notifications,
                 prefs.CaptureCovers, autoAnalyze=prefs.Provider!="local" && prefs.AutoAnalyze,
-                prefs.Theme, prefs.ReadXThread, prefs.AutoLink, analysis=Providers.Describe(prefs), version
+                prefs.Theme, prefs.ReadXThread, prefs.ReadBiliPins, prefs.AutoLink, analysis=Providers.Describe(prefs), version
             };
         }
 
@@ -175,6 +180,7 @@ internal static class Api
                 AutoClone = change.AutoClone ?? prefs.AutoClone,
                 AutoAnalyze = change.AutoAnalyze ?? prefs.AutoAnalyze,
                 ReadXThread = change.ReadXThread ?? prefs.ReadXThread,
+                ReadBiliPins = change.ReadBiliPins ?? prefs.ReadBiliPins,
                 AutoLink = change.AutoLink ?? prefs.AutoLink,
                 Notifications = change.Notifications ?? prefs.Notifications,
                 CaptureCovers = change.CaptureCovers ?? prefs.CaptureCovers,

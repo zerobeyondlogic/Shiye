@@ -57,6 +57,7 @@ export function SettingsDialog({settings:s,setSettings,onClose,openFolder,checkC
         <Toggle name="关联收藏" note="分析后自动关联同一仓库，内容相近时由模型比对摘要和关键词" checked={s.autoLink} icon={Link2} disabled={pending||local} onChange={()=>toggle('autoLink')}/>
         <Toggle name="自动克隆公开仓库" note="保存默认分支。GitHub 仓库过大时尝试跳过大文件，不运行下载的代码" checked={s.autoClone} icon={GitFork} disabled={pending} onChange={()=>toggle('autoClone')}/>
         <Toggle name="读取 X 引用与回复" note={cli?'查询公开讨论索引和 FxTwitter，必要时由 Codex 查找来源':'查询公开讨论索引，用 FxTwitter 补全截断的长文'} checked={s.readXThread} icon={MessagesSquare} disabled={pending} onChange={()=>toggle('readXThread')}/>
+        <Toggle name="读取 B 站置顶评论" note="核对视频和 UP 主身份，提取作者置顶的项目链接" checked={s.readBiliPins} icon={MessagesSquare} disabled={pending} onChange={()=>toggle('readBiliPins')}/>
         <Toggle name="保存封面和配图" note="X 配图通过公开帖号向 FxTwitter 查询，原图保存在本机" checked={s.captureCovers} icon={Image} disabled={pending} onChange={()=>toggle('captureCovers')}/>
       </div>
       <h3>收藏库</h3>

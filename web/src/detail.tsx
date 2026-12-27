@@ -9,9 +9,22 @@ import { ThemeButton,type PaperTheme } from './nav';
 import { Gallery,References } from './attachments';
 
 
+function VideoLinks({data:d}:{data:DetailData}){
+  if(d.kind!=='video')return null;
+  const pinned=d.discussion?.posts.filter(p=>p.verified).flatMap(p=>p.repositories)||[];
+  const links=[...new Set([...(d.sourceLinks||[]),...pinned].filter(s=>safeUrl(s)))];
+  if(!links.length)return null;
+  return <div className="project-links video-links">{links.map(href=>{
+    const url=new URL(href),host=url.hostname.replace(/^www\./,'');
+    const name=d.repos.find(r=>r.url===href)?.name;
+    const label=name|| (host.endsWith('.github.io')&&url.pathname==='/'?'项目主页':
+      host==='arxiv.org'?'论文 · arXiv':host);
+    return <a key={href} href={href} title={href} rel="noreferrer" target="_blank">{label}<ArrowUpRight size={14}/></a>;
+  })}</div>
+}
 function Facts({data:d}:{data:DetailData}){
   const sources=d.repos.filter(r=>r.commit);
-  if(sources.length>1)return <div className="project-links">
+  if(sources.length>1&&d.kind!=='video')return <div className="project-links">
     {sources.map(r=><a key={r.url} href={r.url} rel="noreferrer" target="_blank">{r.name.split('/').at(-1)}<ArrowUpRight size={14}/></a>)}
   </div>;
   const repo=d.repos.find(r=>r.commit);
@@ -54,10 +67,11 @@ function Report({data:d,actions:a}:{data:DetailData;actions:CardActions}){
 }
 
 function Sources({data:d,actions:a}:{data:DetailData;actions:CardActions}){
+  const bili=d.discussion?.platform==='bilibili';
   const snippets = [
     [d.kind==='text'?'原始文字':'分享原文',d.original],
     ['补充原文',d.supplement],
-    [d.kind==='post'?'公开帖文':d.pdfFile?'PDF 文字摘录':'网页正文', d.body || d.description]
+    [d.kind==='post'?'公开帖文':d.pdfFile?'PDF 文字摘录':bili?'视频简介':'网页正文', d.body || d.description]
   ].filter(x=>x[1]);
   return <div className="sources">
     {d.pdfFile && <button className="inline file-line" onClick={()=>a.folder(d.id)}><Folder size={16}/>{d.pdfFile} 已保存，打开文件夹</button>}
@@ -66,17 +80,18 @@ function Sources({data:d,actions:a}:{data:DetailData;actions:CardActions}){
         <IconButton icon={Clipboard} label="复制原文" size={16} onClick={()=>a.copy(text!)}/></div>
       <p className="raw">{text}</p></section>)}
     {d.discussion && d.discussion.posts.length>0 && <section className="discussion">
-      <h3>引用与回复</h3>
-      <p className="hint">{d.discussion.cached?'含已保存的公开记录。':''}仅列出获取到的相关内容。</p>
-      {d.discussion.posts.map(p=><details key={p.url}>
+      <h3>{bili?'置顶评论':'引用与回复'}</h3>
+      <p className="hint">{d.discussion.cached?'含已保存的公开记录。':''}{bili?'已核对视频编号和 UP 主 UID。':'仅列出获取到的相关内容。'}</p>
+      {d.discussion.posts.map(p=><details key={p.url} open={bili||undefined}>
         <summary><span>{p.relation} @{p.author}</span>
         <small>{p.repositories.map(u=>u.split('/').at(-1)).join('、')||'查看内容'}</small></summary>
         <p className="raw">{p.text}</p>
         <SourceLine url={p.url}/>
         {p.repositories.map(u=><SourceLine key={u} url={u}/>)}
-        {p.repositories.length>0&&<p className="hint">{p.verified?'已通过 X 核对链接。':'链接来自公开索引，未经核对。'}</p>}
+        {!bili&&p.repositories.length>0&&<p className="hint">{p.verified?'已通过 X 核对链接。':'链接来自公开索引，未经核对。'}</p>}
       </details>)}
     </section>}
+    {bili&&d.discussion?.unavailable&&!d.discussion.posts.length&&<p className="hint">暂未取得 B 站公开置顶评论。</p>}
     {d.related.length>0 && <section><h3>文中链接</h3>{d.related.map(url=><SourceLine url={url} key={url}/>)}</section>}
     {!snippets.length && !d.related.length && <Empty icon={TextQuote} title="暂无正文" note="重新分析时可补充原文。" />}
   </div>
@@ -139,10 +154,14 @@ export function Detail({item,initial,revision,actions:a,onClose,paperTheme}:{pap
           {d.url && <a href={d.url} title={d.url} rel="noreferrer" target="_blank">{d.host}<ArrowUpRight size={14}/></a>}
           {d.author && <span>{d.author}</span>}
           <time>{fullTime(d.created)} 收藏</time>
+          {data?.collections?.map(c=><button key={c.id} className="detail-folder" onClick={()=>a.selectCollection(c.id)}>
+            <Folder size={14}/>{c.name}
+          </button>)}
           {d.status!=='ready' && <Pill stage={d.status}/>}
         </div>
         <h1>{d.title}</h1>
         {tab==='report'&&d.summary&&<p className="standfirst">{d.summary}</p>}
+        {data&&(tab==='report'||tab==='source')&&<VideoLinks data={data}/>}
         {d.issues.length>0 && <div className="warning"><AlertCircle size={17}/><div>{d.issues.map((s,i)=><div key={i}>{s}</div>)}</div></div>}
         {d.analyzed && busy(d.status) && <p className="hint">正在重新处理，下面保留上次成功的分析结果。</p>}
       </div>

@@ -20,11 +20,15 @@ try {
     # Build into a new, empty directory so that a developer's library cannot be packaged.
     New-Item -ItemType Directory -Path $scripts -Force | Out-Null
     & (Join-Path $PSScriptRoot 'build.ps1') -SelfContained -Output $app -RestoreTools
-    Copy-Item -LiteralPath 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'README.md', '使用说明.txt' -Destination $bundle
+    Copy-Item -LiteralPath 'LICENSE', 'THIRD_PARTY_NOTICES.md', '使用说明.txt' -Destination $bundle
+    # The public README uses versioned CDN links. Portable copies must work without a network.
+    $readme = Get-Content -LiteralPath 'README.md' -Raw
+    $readme = $readme -replace 'https://cdn\.jsdelivr\.net/gh/zerobeyondlogic/Shiye@[^/]+/docs/images/', 'docs/images/'
+    Set-Content -LiteralPath (Join-Path $bundle 'README.md') -Value $readme -Encoding utf8 -NoNewline
     Copy-Item -LiteralPath 'scripts\install.ps1', 'scripts\uninstall.ps1', 'scripts\collect.mjs' -Destination $scripts
     $images = Join-Path $bundle 'docs\images'
     New-Item -ItemType Directory -Path $images -Force | Out-Null
-    foreach ($picture in 'library.png','dark.png','provider.png','usage.png') {
+    foreach ($picture in 'library.png','dark.png','provider.png','usage.png','collections.png') {
         Copy-Item -LiteralPath "docs\images\$picture" -Destination $images
     }
     foreach ($file in '拾页.exe','coreclr.dll','wwwroot\index.html','licenses\Frontend.txt','licenses\WebView2-LICENSE.txt') {

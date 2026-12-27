@@ -17,9 +17,12 @@ export type Stage = keyof typeof stages;
 export const busy = (s:Stage) => ['queued','fetching','cloning','analyzing'].includes(s);
 export type Repository = { url:string; name:string; commit?:string; directory?:string; branch?:string; error?:string; omittedFiles?:number };
 export type PostRef = {url:string; relation:string; author:string; text:string; repositories:string[]; verified:boolean};
-export type Discussion = {index?:string; expanded:boolean; visibleReplies:number; posts:PostRef[]; cached:boolean; searched:boolean};
+export type Discussion = {index?:string; expanded:boolean; visibleReplies:number; posts:PostRef[]; cached:boolean; searched:boolean;platform?:string;unavailable?:boolean};
 export type PostPhoto = {file:string;url:string;postUrl:string;relation:string;caption?:string};
 export type Reference = {id:string;title:string;kind:'repository'|'topic';reason:string};
+export type CollectionLabel = {id:string;name:string};
+export type Collection = CollectionLabel & {itemIds:string[]};
+export type LibrarySnapshot = {revision:number;items:CardData[];collections:Collection[]};
 export type CardData = {
   id:string; url:string; host:string; title:string; kind:Kind; summary:string; finding?:string; tags:string[]; note:string;
   starred:boolean; created:string; updated:string; trashed:string|null; status:Stage; issues:string[];
@@ -28,7 +31,7 @@ export type CardData = {
 export type DetailData = CardData & {
   body:string; report:string; sourceTitle:string; resolvedUrl?:string; evidence?:string; candidates:string[]; usage?:UsageSummary;
   supplement:string; repositoryHint?:string; attempts:number; pdfFile?:string; description?:string;
-  original:string; related:string[]; sourceSample?:string; discussion?:Discussion; photos:PostPhoto[]; references:Reference[];
+  original:string; related:string[]; sourceLinks?:string[]; sourceSample?:string; discussion?:Discussion; photos:PostPhoto[]; references:Reference[]; collections:CollectionLabel[];
 };
 export type Added = { id:string; url:string; duplicate:boolean; restored:boolean; enriched:boolean };
 export type Provider='local'|'codex'|'deepseek'|'compatible';
@@ -39,12 +42,12 @@ export type UsageGroup={name:string;usage:UsageSummary};
 export type UsageReport={totals:UsageSummary;services:UsageGroup[];tasks:UsageGroup[]};
 export function tokenNumber(value?:number|null){return value==null?'—':value.toLocaleString('zh-CN')}
 export type Settings = { root:string; autoStart:boolean; canStart:boolean; git:boolean; autoClone:boolean; theme?:Theme;
-  notifications:boolean; captureCovers:boolean; autoAnalyze:boolean; readXThread:boolean; autoLink:boolean; version:string;analysis:AnalysisSettings };
+  notifications:boolean; captureCovers:boolean; autoAnalyze:boolean; readXThread:boolean; readBiliPins:boolean; autoLink:boolean; version:string;analysis:AnalysisSettings };
 export type CodexState = 'connected'|'signedOut'|'missing'|'unknown'|'checking';
 export const codexNames: Record<CodexState,string> = {
   connected:'Codex 已登录', signedOut:'Codex 未登录', missing:'未找到 Codex', unknown:'Codex 暂不可用', checking:'正在检查 Codex'
 };
-export type PageKey = 'all'|'star'|'timeline'|'tasks'|'trash'|Kind;
+export type PageKey = 'all'|'star'|'collections'|'timeline'|'tasks'|'trash'|Kind;
 export type Theme = 'system'|'light'|'dark';
 export type Sort = 'new'|'old'|'name'|'update';
 export const sortLabels:Record<Sort,string> = {new:'最新收藏',old:'最早收藏',name:'标题顺序',update:'最近更新'};

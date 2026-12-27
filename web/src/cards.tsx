@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { ArchiveRestore, ArrowUpRight, CalendarDays, Copy, Ellipsis, ExternalLink,
-  FolderOpen, GitFork, Link2, Pencil, RefreshCw, Square, Star, Trash2 } from 'lucide-react';
+  FolderMinus, FolderOpen, FolderPlus, GitFork, Link2, Pencil, RefreshCw, Square, Star, Trash2 } from 'lucide-react';
 import { busy, dayName, formatDay, fullTime, hasCode, kinds, shortDate, time, type CardData, type Mode } from './model';
 import { IconButton, Mark, Pill, Popover } from './ui';
 
@@ -9,6 +9,10 @@ export type CardActions = {
   unlink:(id:string,other:string)=>void;
   chooseTag:(tag:string)=>void;
   edit:(item:CardData)=>void;
+  organize:(id:string)=>void;
+  selectCollection:(id:string)=>void;
+  canRemove:(id:string)=>boolean;
+  removeFromCollection:(id:string)=>void;
   star:(item:CardData)=>void;
   trash:(item:CardData)=>void;
   folder:(id:string,repo?:number)=>void;
@@ -24,9 +28,14 @@ export function StarButton({item,actions}:{item:CardData;actions:CardActions}) {
 export function CardMenu({item:i,actions:a}:{item:CardData;actions:CardActions}){
   return <Popover label="更多操作" button={<Ellipsis size={19}/>} className="icon-button">{close=>
     <div className="menu" onClick={close}>
+      {!i.trashed&&<>
+        <button onClick={()=>a.organize(i.id)}><FolderPlus/>加入收藏夹</button>
+        {a.canRemove(i.id)&&<button onClick={()=>a.removeFromCollection(i.id)}><FolderMinus/>从此收藏夹移出</button>}
+        <hr/>
+      </>}
       {i.url && <a href={i.url} target="_blank" rel="noreferrer"><ExternalLink/>打开原链接</a>}
       {i.url && <button onClick={()=>a.copy(i.url)}><Copy/>复制链接</button>}
-      <button onClick={()=>a.folder(i.id)}><FolderOpen/>打开收藏文件夹</button>
+      <button onClick={()=>a.folder(i.id)}><FolderOpen/>打开本地目录</button>
       {hasCode(i)&&<button onClick={()=>i.repos.length>1?a.open(i.id,'code'):a.folder(i.id,i.repos.findIndex(r=>r.commit))}><GitFork/>{i.repos.length>1?'查看关联仓库':'打开本地源码'}</button>}
       <hr/>
       {!i.trashed && <>
