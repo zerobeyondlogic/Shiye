@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>拾页 · 浏览器收藏按钮</title>
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/clipper.css">
+<script defer src="/clipper.js"></script>
+</head>
+<body>
+<main>
+<header>拾页</header>
+<h1>在浏览器里收藏当前页面</h1>
+<p>把下面的收藏按钮拖到书签栏。按 <kbd>Ctrl + Shift + B</kbd> 可以显示或隐藏书签栏。</p>
+<div class="demo"><a id="mark" draggable="true">拾页 · 收藏本页</a><span>↗ 拖到书签栏</span></div>
+<h2>使用方法</h2>
+<ol>
+<li>在浏览器打开要收藏的网页，点击书签栏里的“拾页 · 收藏本页”。</li>
+<li>有选中文字时优先收录选区。没有选区时，会尝试识别 X、小红书的当前帖文及网页的文章正文。</li>
+<li>在打开的拾页窗口里确认提取结果，再点“收藏并分析”。</li>
+</ol>
+<p>按钮只在你点击后运行。它不会读取 Cookie 或密码框。请先确认提交的内容不含私密信息。部分网站禁止书签脚本，遇到这种情况可直接复制可见文字，右键托盘图标选择“收藏剪贴板内容”。</p>
+<p>如果无法拖动，可以新建一个书签，将下方复制的内容粘贴到网址栏。</p>
+<footer><button id="copy">复制书签代码</button><a href="/">打开收藏库 ↗</a></footer>
+<p class="state" id="status" role="status"></p>
+</main>
+</body>
+</html>

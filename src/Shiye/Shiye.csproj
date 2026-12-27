@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AssemblyName>拾页</AssemblyName>
+    <RootNamespace>Shiye</RootNamespace>
+    <Version>1.1.0</Version>
+    <Product>拾页</Product>
+    <Description>拾页 · 个人收藏库</Description>
+    <ApplicationIcon Condition="Exists('../../assets/shiye.ico')">../../assets/shiye.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <PackageReference Include="AngleSharp" Version="1.11.4" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <Content Include="../../web/dist/**/*" Link="wwwroot/%(RecursiveDir)%(FileName)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../node_modules/@fontsource-variable/noto-serif-sc/LICENSE" Link="licenses/Noto-Serif-SC.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../node_modules/@fontsource-variable/noto-sans-sc/LICENSE" Link="licenses/Noto-Sans-SC.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="Shiye.Tests" />
+  </ItemGroup>
+</Project>

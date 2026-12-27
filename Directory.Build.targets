@@ -1,0 +1,8 @@
+<Project>
+  <!-- WebView2 ships both desktop adapters. Only the WinForms one belongs here. -->
+  <Target Name="OnlyWinFormsWebView" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+</Project>

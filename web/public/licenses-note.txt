@@ -1,0 +1,3 @@
+拾页
+界面使用本地 Noto Serif SC 和 Noto Sans SC 可变字体。
+字体采用 SIL Open Font License 1.1，完整许可与版权声明随应用发布。
