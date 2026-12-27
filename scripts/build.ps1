@@ -18,9 +18,11 @@ try {
         if ($LASTEXITCODE -ne 0) { throw '测试未通过。' }
     }
     $bundle = if ($SelfContained) { 'true' } else { 'false' }
-    dotnet publish src\Shiye -c Release -r win-x64 --self-contained $bundle -o $Output -p:RestoreLockedMode=true -p:DebugType=None -p:DebugSymbols=false -v quiet
+    # Keep the test build's PDB paths and debug metadata out of the distributed binaries.
+    $buildDir = Join-Path $root '.local\publish'
+    dotnet publish src\Shiye -c Release -r win-x64 --self-contained $bundle -o $Output --artifacts-path $buildDir -p:RestoreLockedMode=true -p:DebugType=None -p:DebugSymbols=false -v quiet
     if ($LASTEXITCODE -ne 0) { throw '程序构建失败。如果程序正在运行，请从托盘退出后重试。' }
-    node scripts\notices.mjs $Output
+    node scripts\notices.mjs $Output (Join-Path $buildDir 'obj\Shiye\project.assets.json')
     if ($LASTEXITCODE -ne 0) { throw '无法收集依赖许可证。' }
     $html = Join-Path $Output 'wwwroot\index.html'
     if ((Get-FileHash -LiteralPath $html).Hash -ne (Get-FileHash -LiteralPath 'web\dist\index.html').Hash) {throw '前端文件校验失败。'}

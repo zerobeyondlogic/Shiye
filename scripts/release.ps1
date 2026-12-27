@@ -34,6 +34,8 @@ try {
         if ($entry.Name -match '^(收藏库|\.拾页|\.local|\.env.*|\.git|node_modules)$|\.(sqlite3?|db|log|pdb|pfx|key|pem)(-.*)?$' -or
             ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "拒绝打包 $($entry.Name)" }
     }
+    node scripts\check-bundle.mjs $bundle
+    if ($LASTEXITCODE -ne 0) { throw '便携包包含本机路径，已取消压缩。' }
     [IO.Compression.ZipFile]::CreateFromDirectory($bundle, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
     $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
     "$digest  $name.zip" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii

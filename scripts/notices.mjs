@@ -20,7 +20,7 @@ for(const [dir,pkg] of Object.entries(packages)){
 }
 writeFileSync(join(dest,'Frontend.txt'),frontend.join('\n\n'+'='.repeat(72)+'\n\n')+'\n');
 
-const assets=JSON.parse(read('src/Shiye/obj/project.assets.json'));
+const assets=JSON.parse(read(process.argv[3]||'src/Shiye/obj/project.assets.json'));
 const dirs=Object.keys(assets.packageFolders);
 const packageDir=path=>{
   const dir=dirs.map(d=>join(d,path.toLowerCase())).find(existsSync);
