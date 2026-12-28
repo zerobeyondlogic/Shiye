@@ -18,7 +18,11 @@ internal static class Json
 }
 
 internal sealed class InputException(string message) : Exception(message);
-internal sealed class CaptureException(string message) : Exception(message);
+internal sealed class CaptureException(string message) : Exception(message)
+{
+    // Set only for HTTP 403 on a possible web page, after validating redirects.
+    internal Uri? ForbiddenPage { get; init; }
+}
 
 internal static class Text
 {

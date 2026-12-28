@@ -58,19 +58,23 @@ internal sealed class PublicWeb : IPublicWeb, IDisposable
         http.DefaultRequestHeaders.AcceptLanguage.ParseAdd("zh-CN,zh;q=0.9,en;q=0.7");
     }
 
-    static async ValueTask<Stream> Connect(SocketsHttpConnectionContext context, CancellationToken ct)
+    internal static async Task<IPAddress[]> ResolvePublic(string host, CancellationToken ct)
     {
-        var host = context.DnsEndPoint.Host;
         var addresses = await Dns.GetHostAddressesAsync(host, ct);
         bool named = !IPAddress.TryParse(host, out _);
         if (addresses.Length == 0 || addresses.Any(a => !Links.PublicIp(a, named)))
             throw new CaptureException("目标解析到非公开地址，已跳过。");
+        return addresses.OrderBy(a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).ToArray();
+    }
+
+    static async ValueTask<Stream> Connect(SocketsHttpConnectionContext context, CancellationToken ct)
+    {
+        var addresses = await ResolvePublic(context.DnsEndPoint.Host, ct);
         var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
         try
         {
             // Connect to the very same addresses we validated, including after redirects.
-            await socket.ConnectAsync(addresses.OrderBy(a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).ToArray(),
-                context.DnsEndPoint.Port, ct);
+            await socket.ConnectAsync(addresses, context.DnsEndPoint.Port, ct);
             return new NetworkStream(socket, ownsSocket: true);
         }
         catch { socket.Dispose(); throw; }
@@ -111,6 +115,13 @@ internal sealed class PublicWeb : IPublicWeb, IDisposable
         throw new CaptureException("未获取到公开跳转地址。");
     }
 
+    internal static CaptureException StatusFailure(Uri address, bool image, HttpStatusCode status, string media) =>
+        new($"网站返回 HTTP {(int)status}，未取得正文。")
+        {
+            ForbiddenPage = !image && status == HttpStatusCode.Forbidden &&
+                media is "" or "text/html" or "application/xhtml+xml" or "text/plain" ? address : null
+        };
+
     public async Task<WebFile> Read(string url, bool image, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -134,10 +145,10 @@ internal sealed class PublicWeb : IPublicWeb, IDisposable
                     await Task.Delay(800, timeout.Token);
                     continue;
                 }
-                if (!response.IsSuccessStatusCode)
-                    throw new CaptureException($"网站返回 HTTP {(int)response.StatusCode}，未取得正文。");
                 var type = response.Content.Headers.ContentType;
                 string media = type?.MediaType?.ToLowerInvariant() ?? "";
+                if (!response.IsSuccessStatusCode)
+                    throw StatusFailure(address, image, response.StatusCode, media);
                 if (image && !media.StartsWith("image/")) throw new CaptureException("没有可用的封面。");
                 if (!image && (media.StartsWith("video/") || media.StartsWith("audio/") || media.StartsWith("image/")))
                     throw new CaptureException("这是媒体文件，请补充文字说明或原始介绍页。");

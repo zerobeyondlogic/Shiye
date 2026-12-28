@@ -46,7 +46,7 @@ internal static class Program
             using var library = new Library(paths,()=>new(Provider: ProcessTools.Codex==null ? "local" : "codex"));
             using var web = new PublicWeb();
             var collector = new Collector(library, web, new GitStore(paths),
-                (prefs,id)=>Providers.ForJob(paths,prefs,library.Meter(id)));
+                (prefs,id)=>Providers.ForJob(paths,prefs,library.Meter(id)), new BackgroundBrowser());
             var desktop = new Desktop(library, new Startup(!test));
             var app = Api.Build(port, library, collector, desktop);
             app.StartAsync().GetAwaiter().GetResult();

@@ -3,10 +3,11 @@ using System.Threading.Channels;
 namespace Shiye;
 
 /// <summary>A durable FIFO. Intermediate stages are retried after a crash, sign-out or manual exit.</summary>
-internal sealed class Collector(Library library, IPublicWeb web, IGitStore git, Func<Preferences,string,IAnalyzer?> selectAnalyzer) : IAsyncDisposable
+internal sealed class Collector(Library library, IPublicWeb web, IGitStore git,
+    Func<Preferences,string,IAnalyzer?> selectAnalyzer, IPageRenderer? renderer = null) : IAsyncDisposable
 {
-    public Collector(Library library, IPublicWeb web, IGitStore git, IAnalyzer analyzer)
-        :this(library,web,git,(_,_)=>analyzer) { }
+    public Collector(Library library, IPublicWeb web, IGitStore git, IAnalyzer analyzer, IPageRenderer? renderer = null)
+        :this(library,web,git,(_,_)=>analyzer,renderer) { }
 
     readonly Channel<string> queue = Channel.CreateUnbounded<string>(new() { SingleReader = true });
     readonly CancellationTokenSource shutdown = new();
@@ -159,7 +160,7 @@ internal sealed class Collector(Library library, IPublicWeb web, IGitStore git, 
             else if (Bilibili.VideoId(source!) != null) page = await Bilibili.Read(web,source!,ct,prefs.ReadBiliPins);
             else
             {
-                var file = await web.Read(entry.Url, false, ct);
+                var file = await PageFetch.Read(web, entry.Url, renderer, ct);
                 page = file.IsPdf ? await Attachments.Pdf(file, folder, ct) :
                     Bilibili.VideoId(file.Address)!=null ? await Bilibili.Read(web,file.Address,ct,prefs.ReadBiliPins,file) :
                     Social.IsRed(source!) || Social.IsRed(file.Address) ? Social.ParseRed(file) :
